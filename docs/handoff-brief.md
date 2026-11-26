@@ -4,7 +4,7 @@
 ## Context
 
 Proposed by the N64 Phase 0 (2026-11-25) under the CPU rule. Its board is n64-python
-(`/data/emu/n64-python`: read its `docs/rsp.md` for the boundary and `docs/domains-and-speed.md`
+(`../n64-python`: read its `docs/rsp.md` for the boundary and `docs/domains-and-speed.md`
 for why the vector unit's form matters to the Rust tiers). This repository holds Phase 0
 documents only: no fetch scripts of its own yet (the pins live in n64-python), no code.
 

@@ -3,7 +3,7 @@
 
 No tier-1 or tier-2 source exists that we hold: no die model, and Nintendo's "RSP
 Programmer's Guide" (leaked; ultra64.ca; facts only) was not fetched. The judges are tier-3
-hardware-run test ROMs. Pins are in `/data/emu/n64-python/scripts/pinned_repos.json`; when
+hardware-run test ROMs. Pins are in `../n64-python/scripts/pinned_repos.json`; when
 this repository is built, it pins its own copies the same way.
 
 | Oracle | Tier | Licence | Pin | Decides |
