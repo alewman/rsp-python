@@ -45,8 +45,8 @@ instruction with the lane rule in its docstring: readable first. A SIMD form bel
   loads but LWU is a 32-bit load with zero extension in MIPS III).
 
 Contradictions: vector-register write latency 3 (CPU Core page) vs 4 with a 3-cycle stall
-(Pipeline page); MFC0 latency 2 (SSTEP note) vs 3; LRV pseudo-code mask (C3 in n64-python's
-digest notes); SWV's listed opcode.
+(Pipeline page); MFC0 latency 2 (SSTEP note) vs 3; the LRV pseudo-code's mask (`~16`, presumably
+`~15`); SWV listed under the same opcode as LSV/SSV (n64brew: RSP CPU Core).
 
 ## Open decisions for Aubrey
 
