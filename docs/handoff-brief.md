@@ -5,8 +5,9 @@
 
 Proposed by the N64 Phase 0 (2026-11-25) under the CPU rule. Its board is n64-python
 (`../n64-python`: read its `docs/rsp.md` for the boundary and `docs/domains-and-speed.md`
-for why the vector unit's form matters to the Rust tiers). This repository holds Phase 0
-documents only: no fetch scripts of its own yet (the pins live in n64-python), no code.
+for why the vector unit's form matters to the Rust tiers). Written as the Phase 0 handoff;
+since 2026-12-04 the repository has its own pins and rung 0 (docs/status.md), and the four
+open decisions below are recorded as taken in [decisions.md](decisions.md).
 
 ## Scope
 
@@ -48,7 +49,7 @@ Contradictions: vector-register write latency 3 (CPU Core page) vs 4 with a 3-cy
 (Pipeline page); MFC0 latency 2 (SSTEP note) vs 3; the LRV pseudo-code's mask (`~16`, presumably
 `~15`); SWV listed under the same opcode as LSV/SSV (n64brew: RSP CPU Core).
 
-## Open decisions for Aubrey
+## Open decisions for Aubrey (all four taken 2026-12-04: decisions.md)
 
 1. **Make it a core** (`rsp-python`), as the CPU rule says. *Recommend* yes; the board's M2
    builds it.

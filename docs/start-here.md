@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Start here: the RSP (Reality Signal Processor)
 
-Phase 0 documents only, 2026-11-25, written beside n64-python's. Facts from the n64brew
-pages "Reality Signal Processor", "/CPU Core", "/CPU Pipeline", "/Interface" (CC BY-SA 4.0,
-facts only, tier 3; pinned revisions in `../n64-python/scripts/pinned_wiki.json`:
-4813, 5539, 5618, 5376), digested tonight. The pages are developer documentation; **none of
+Phase 0 documents, 2026-11-25, written beside n64-python's (rung 0 since: docs/status.md).
+Facts from the n64brew pages "Reality Signal Processor", "/CPU Core", "/CPU Pipeline",
+"/Interface" (CC BY-SA 4.0, facts only, tier 3; pinned revisions, now also in this
+repository's `scripts/pinned_wiki.json`: 4813, 5539, 5618, 5376), digested that night. The pages are developer documentation; **none of
 their claims is attributed to a named hardware test** except where noted.
 
 ## Why it is its own core
