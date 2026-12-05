@@ -35,7 +35,7 @@ from rsp_python._decode import FORMS
 SRC = Path(__file__).resolve().parents[1] / "src" / "rsp_python"
 
 #: The rung this repository has reached: every row whose handler is due by it must exist.
-CURRENT_RUNG = 1
+CURRENT_RUNG = 2
 
 #: Architectural state a handler may read (start-here.md; names provisional, rung 1-5).
 #: ``r``: 32 scalar registers; ``vr``: 32 vector registers of 8 lanes; ``acc``: 8 lanes
@@ -53,8 +53,10 @@ BUS = frozenset({"_dmem_read8", "_dmem_read16", "_dmem_read32", "_dmem_write8",
                  "_dmem_write16", "_dmem_write32", "_cop0_read", "_cop0_write"})  # fmt: skip
 #: BREAK's primitive: the board sets HALT and BROKE (handoff-brief.md, "Boundary").
 CONTROL = frozenset({"_break"})
-#: Methods the handlers share, linted with the same rules (none yet; rung 1 adds them).
-HELPERS: frozenset[str] = frozenset()
+#: Methods the handlers share, linted with the same rules (rung 2: the vector register's
+#: byte view, the vector load/store address, the scalar-sized vector loads and stores).
+HELPERS = frozenset({"_vr_byte", "_vr_set_byte", "_vls_address", "_load_scalar",
+                     "_store_scalar"})  # fmt: skip
 BUILTINS = frozenset({"int", "bool", "range"})
 
 BRANCHES = {"J", "JAL", "JR", "JALR", "BEQ", "BNE", "BLEZ", "BGTZ", "BLTZ", "BGEZ", "BLTZAL",
@@ -362,14 +364,14 @@ WRITTEN = sorted(
 
 
 def test_written_handlers_keep_to_the_subset():
-    """Every handler that exists (none at rung 0, the 48 scalar ones at rung 1;
-    docs/status.md counts them)."""
+    """Every handler that exists (none at rung 0, the 48 scalar ones at rung 1, and the 28
+    moves, loads and stores at rung 2; docs/status.md counts them)."""
     errors = []
     for name, path in WRITTEN:
         module = MODULE_FILES[path]
         errors += lint(module, module.methods[name])
     assert not errors, "\n".join(errors)
-    assert len(WRITTEN) == {0: 0, 1: 48}.get(CURRENT_RUNG, len(WRITTEN))
+    assert len(WRITTEN) == {0: 0, 1: 48, 2: 76}.get(CURRENT_RUNG, len(WRITTEN))
 
 
 def test_handlers_due_by_this_rung_exist():

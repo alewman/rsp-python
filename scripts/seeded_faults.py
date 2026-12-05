@@ -11,8 +11,10 @@ fail proves nothing).
 The first four are the brief's (era3-29): the PC not wrapping at 4 KiB, a misaligned DMEM
 load not wrapping inside DMEM, BREAK not reaching the board (so SP_STATUS gets neither HALT
 nor BROKE), a 64-bit opcode decoded as legal. The rest aim at the scalar unit's other
-documented rules. Board-side faults (SP_STATUS, DMA, the interrupt) are n64-python's
-``scripts/seeded_faults.py``.
+documented rules; rung 2 (era3-42) adds the brief's six for the vector loads, stores and
+moves (LQV crossing its line, LRV with ``& ~16``, SWV at opcode 0x01, LTV's register, CFC2's
+sign extension, an ignored element) and two more. Board-side faults (SP_STATUS, DMA, the
+interrupt, the CPU/RSP collisions) are n64-python's ``scripts/seeded_faults.py``.
 """
 
 from __future__ import annotations
@@ -92,6 +94,62 @@ FAULTS = [
         "        if 0 <= r[(op >> 21) & 31] + _simm16(op) <= M32:\n"
         "            r[(op >> 16) & 31] = (r[(op >> 21) & 31] + _simm16(op)) & M32\n\n"
         "    def _op_addiu",
+    ),
+    # rung 2 (era3-42): the brief's six, then two more
+    (
+        "LQV crosses its 16-byte line",
+        "src/rsp_python/vector/loadstore.py",
+        "        count = 16 - (address & 15)\n        for i in range(16):\n"
+        "            if i < count and e + i < 16:",
+        "        count = 16\n        for i in range(16):\n            if i < count and e + i < 16:",
+    ),
+    (
+        "LRV aligns with the page's & ~16",
+        "src/rsp_python/vector/loadstore.py",
+        "        count = address & 15\n        start = address & ~15\n"
+        "        for k in range(16):\n            if k < count and e",
+        "        count = address - (address & ~16)\n        start = address & ~16\n"
+        "        for k in range(16):\n            if k < count and e",
+    ),
+    (
+        "SWV decoded at SWC2 opcode 0x01 (the CPU Core table's number)",
+        "src/rsp_python/_decode.py",
+        "mask=0xFC00F800,\n        match=0xE8005000,",
+        "mask=0xFC00F800,\n        match=0xE8000800,",
+    ),
+    (
+        "LTV writes the wrong register of the group (e ignored)",
+        "src/rsp_python/vector/loadstore.py",
+        "vr[group + (((e >> 1) + i) & 7)][i] = (hi << 8) | lo",
+        "vr[group + (i & 7)][i] = (hi << 8) | lo",
+    ),
+    (
+        "CFC2 does not sign-extend VCO",
+        "src/rsp_python/vector/loadstore.py",
+        "            value = _s16(self.vco)",
+        "            value = self.vco",
+    ),
+    (
+        "the element field ignored on the scalar-sized stores",
+        "src/rsp_python/vector/loadstore.py",
+        "            if i < size:\n"
+        "                self._dmem_write8(address + i, self._vr_byte(v, (e + i) & 15))",
+        "            if i < size:\n"
+        "                self._dmem_write8(address + i, self._vr_byte(v, i & 15))",
+    ),
+    (
+        "MTC2 at e = 15 wraps its low byte to byte 0",
+        "src/rsp_python/vector/loadstore.py",
+        "        if e < 15:\n            self._vr_set_byte(v, e + 1, value)",
+        "        self._vr_set_byte(v, (e + 1) & 15, value)",
+    ),
+    (
+        "a vector load does not wrap at the end of DMEM (LDV clamps)",
+        "src/rsp_python/vector/loadstore.py",
+        "                self._vr_set_byte(v, e + i, self._dmem_read8(address + i))\n\n"
+        "    def _store_scalar",
+        "                self._vr_set_byte(v, e + i, self._dmem_read8(min(address + i, 0xFFF)))\n\n"
+        "    def _store_scalar",
     ),
 ]
 
