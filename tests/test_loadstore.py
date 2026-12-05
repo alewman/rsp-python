@@ -478,3 +478,33 @@ def test_the_vector_state_is_named_as_the_lint_says():
     rsp = RSP(bytearray(0x1000), bytearray(0x1000), lambda n: 0, lambda n, v: None, lambda: 0)
     assert len(rsp.vr) == 32 and all(len(v) == 8 for v in rsp.vr)
     assert (rsp.vco, rsp.vcc, rsp.vce) == (0, 0, 0)
+
+
+def test_the_board_can_take_the_fetch_and_the_dmem_accesses():
+    """core.py: ``_fetch`` and the ``_dmem_*`` methods are the board's to override (n64-python
+    models the CPU's collisions there); every vector load and store goes through them."""
+
+    class Seen(RSP):
+        def __init__(self, board):
+            super().__init__(board.dmem, board.imem, board.cop0_read, board.cop0_write,
+                             board.on_break)  # fmt: skip
+            self.log = []
+
+        def _fetch(self, pc):
+            self.log.append(("fetch", pc))
+            return super()._fetch(pc)
+
+        def _dmem_read8(self, address):
+            self.log.append(("r8", address & 0xFFF))
+            return super()._dmem_read8(address)
+
+        def _dmem_write8(self, address, value):
+            self.log.append(("w8", address & 0xFFF))
+            super()._dmem_write8(address, value)
+
+    b = Board()
+    b.rsp = Seen(b)
+    run(b, [ls("lqv", 1, 0, 0x10, "zero"), ls("sdv", 1, 0, 0x28, "zero")])
+    assert [x for x in b.rsp.log if x[0] == "fetch"] == [("fetch", 0), ("fetch", 4), ("fetch", 8)]
+    assert [x for x in b.rsp.log if x[0] == "r8"] == [("r8", 0x10 + i) for i in range(16)]
+    assert [x for x in b.rsp.log if x[0] == "w8"] == [("w8", 0x28 + i) for i in range(8)]

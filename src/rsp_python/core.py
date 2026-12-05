@@ -12,7 +12,8 @@ Time: the core holds none. It executes one instruction per ``step``; the board c
 6's pipeline: HYPOTHESIS, the dual issue and the stalls make it more and less). The order
 of a step:
 
-1. fetch the word at ``pc`` from IMEM (12-bit PC: DOC, CPU Core "Memory access");
+1. fetch the word at ``pc`` from IMEM through ``_fetch`` (12-bit PC: DOC, CPU Core "Memory
+   access");
 2. the pending branch target, if the previous instruction set one, is taken over, and
    ``pc`` becomes this instruction's address + 4, wrapped to 12 bits (the PC wraps from
    0xFFC to 0x000: DOC; TEST ROM: nemu64-test ``wrap_around``);
@@ -75,8 +76,7 @@ class RSP(Scalar, LoadStore):
     def step(self) -> None:
         """Execute one instruction (the module's order)."""
         pc = self.pc
-        imem = self.imem
-        op = (imem[pc] << 24) | (imem[pc + 1] << 16) | (imem[pc + 2] << 8) | imem[pc + 3]
+        op = self._fetch(pc)
         handler = self._handlers.get(op)
         if handler is None:
             handler = self._resolve(op)
@@ -88,6 +88,14 @@ class RSP(Scalar, LoadStore):
         if target >= 0:
             self.pc = target
         self.instructions += 1
+
+    def _fetch(self, pc: int) -> int:
+        """The instruction word at ``pc`` in IMEM (big-endian). A board that models the
+        CPU's collisions with the RSP in IMEM overrides this, as it may the ``_dmem_*``
+        methods below (n64-python's ``sp.py`` does: the boundary of handoff-brief.md, "the
+        board decides collisions with the CPU")."""
+        imem = self.imem
+        return (imem[pc] << 24) | (imem[pc + 1] << 16) | (imem[pc + 2] << 8) | imem[pc + 3]
 
     def _resolve(self, op: int):
         form = decode(op)
