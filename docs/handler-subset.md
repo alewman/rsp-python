@@ -8,12 +8,13 @@ takes this form from day one; it is sh2-python's (`docs/handler-subset.md` there
 the pilot of emulator-lineage docs/proposals/2026-11-jit.md), adapted to the RSP.
 `tests/test_handler_subset.py` checks it on the syntax tree.
 
-**At rung 2, 76 handlers exist**: the 48 scalar ones (`scalar.py`, rung 1) and the 28
-COP2 moves and vector loads and stores (`vector/loadstore.py`, rung 2); the lint passes on
-each. The computational vector rows arrive with rungs 3-5. The lint also runs on two
+**At rung 3, 93 handlers exist**: the 48 scalar ones (`scalar.py`, rung 1), the 28
+COP2 moves and vector loads and stores (`vector/loadstore.py`, rung 2) and the 17
+multiplies, VRNDP/VRNDN and VSAR (`vector/multiply.py`, rung 3); the lint passes on each.
+The other computational vector rows arrive with rungs 4-5. The lint also runs on two
 fixtures (a scalar form and a lane-loop vector form) and on 26 seeded faults, each of which
-it must catch. `CURRENT_RUNG` in the test says which rows' handlers must exist (2: the 48
-scalar rows and the 28 rung-2 rows).
+it must catch. `CURRENT_RUNG` in the test says which rows' handlers must exist (3: the 48
+scalar rows, the 28 rung-2 rows and the 17 rung-3 rows).
 `python tests/test_handler_subset.py` prints each handler's footprint.
 
 ## What a handler is
@@ -74,7 +75,9 @@ Their footprints are folded into each caller's.
 Allowed: assignment, augmented assignment, tuple unpacking, `if`/`elif`/`else`, the
 conditional expression, `return` (helpers only); integer constants and the module's integer
 constants and constant tables (tuples of integers, such as the broadcast table, read by
-subscript only); `+ - *`, `& | ^ ~ << >>`, unary `-`, comparisons, `not and or`, `in`
+subscript only), including a table imported by name from another module of the package
+when it is integer data there (rung 3: `ELEMENT_LANES` from `vector/element.py`, indexed
+`ELEMENT_LANES[e][i]`, shared by the multiplies and rung 4's rows); `+ - *`, `& | ^ ~ << >>`, unary `-`, comparisons, `not and or`, `in`
 against a tuple of constants; **the lane loop**, `for i in range(N)` with `N` an integer or a
 module constant and no `else`, which a generator unrolls; calls of the methods above, of
 shared methods listed in the lint's `HELPERS` (below), and of pure module-level helpers

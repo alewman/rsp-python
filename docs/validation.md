@@ -23,7 +23,7 @@ this repository is built, it pins its own copies the same way.
 | 0 | decode (from the wiki's opcode tables, checked against nemu64-test's assembler encodings, MIT), disassembler, handler lint | every encoding decodes as the tables say; disassembly round-trips; the lint passes and catches its seeded faults. **Passed 2026-12-04** (docs/status.md) |
 | 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | nemu64-test RSP scalar tests; krom RSPTest/CPU. **Passed 2026-12-04** (below; nemu64-test's on the core as unit tests, its board runner still to come) |
 | 2 | vector moves, loads and stores (all forms) | nemu64-test `op_vector_loads`, `op_vector_stores`, `op_mfc2_mtc2`, `op_cfc2_ctc2`; krom CP2 load/store tests. **Passed 2026-12-04** (below; nemu64-test's on the core as unit tests, krom's on the board) |
-| 3 | multiplies and accumulator, clamping | the `op_vmu*`, `op_vma*`, `op_vmulq`, `op_vmacq`, `op_vrnd*`, `op_vsar` tests; the stress tests |
+| 3 | multiplies and accumulator, clamping | the `op_vmu*`, `op_vma*`, `op_vmulq`, `op_vmacq`, `op_vrnd*`, `op_vsar` tests; the stress tests; krom CP2 multiply programs. **Passed 2026-12-04** (below; nemu64-test's on the core as unit tests, the stress tests' models on a sample, krom's on the board) |
 | 4 | add/sub/compare/select/logic and flags | `op_vector_arithmetic`; rsp-ruination |
 | 5 | VRCP/VRSQ and their tables | `op_vmov_vrcp`, `stresstests_div` |
 | 6 | pipeline: dual issue, latencies, stalls, the pairing bug | `rsp_timing`; n64-python M6 timing |
@@ -124,3 +124,47 @@ What rung 2 settled: P2 (SWV is 0x0A), P3 (LRV's `& ~15`), P4's LWV half (no eff
 (the offset scales), and P14 (VCE's 8 bits, CFC2/CTC2's `n & 3`). Where the page and the
 tests disagree (SWV's opcode, LRV's mask, VCE's width), the hardware-run tests win, cited
 both ways in decisions.md.
+
+## Rung 3 (2026-12-04)
+
+The multiplies, the accumulator, the clamps, VRNDP/VRNDN, VMACQ and VSAR
+(`vector/multiply.py`, 17 handlers) and the element table (`vector/element.py`, shared with
+rung 4); counts and commits in docs/status.md. How each judge reaches the core:
+
+- **nemu64-test's rung-3 files, on the core** (`tests/test_multiply.py`): the standard
+  programs of `op_vmulf`, `op_vmulu`, `op_vmulq`, `op_vmudl`, `op_vmudm`, `op_vmudn`,
+  `op_vmudh`, `op_vmacf`, `op_vmacu`, `op_vmadl`, `op_vmadm`, `op_vmadn`, `op_vmadh` (39
+  cases over elements none, `#1`, 1q, 0h-3h and single lanes: result, the three slices
+  through VSAR, and the vd = vt and vd = vs repeats); the eight "accumulator itself
+  overflowed" programs (a lane driven past either end of 48 bits by loops of up to 131,075
+  iterations); `op_vrndp`/`op_vrndn` (the vs field's flag over all 32 values, an element on
+  its own output, the clamp of a negative accumulator); `op_vmacq` (42 accumulators);
+  `op_vsar` (e = 0..14). The same evidence (tier 3) run on the core rather than on the board:
+  n64-python's nemu64-test runner (era3-28) does not exist yet.
+- **nemu64-test's `stresstests.rs`, its models on a sample**: on a console it runs every pair
+  of 16-bit inputs per instruction against a model, so the model is the hardware's behaviour
+  over all 2^32 pairs (tier 3). Here the 13 models (restated as rules) run over a fixed
+  sample (16 x 8 a-lanes, 12 x 32 accumulating b-steps, and all pairs of 12 boundary values):
+  a test of this core against the hardware's model, not a rerun of the hardware's exhaustive
+  check.
+- **krom's RSPTest/CP2 VMULF, VMACF, VMUDL, VMUDN, VMADL, VMADN, VSAR, through n64-python's
+  board** (M2c, `validation/run_krom_rsp.py`): each program's RSP code is LQV, the two
+  multiplies of its name (VMULF/VMULU, VMACF/VMACU, VMUDL/VMUDM, VMUDN/VMUDH, VMADL/VMADM,
+  VMADN/VMADH; VSAR's is VMADN then VSAR of each slice), SQV of the results and the
+  accumulator, CFC2 of VCO/VCC; the CPU prints each against its check data. 7 / 7 PASS,
+  each pixel-identical to its picture (480 / 480 rows). These and LOADSTORE's three are the
+  CP2 programs that need only rungs 2-3 (a scan of each `.asm`'s RSP section); the rest
+  need rungs 4-5.
+- **The element table**: the CPU Core page's "Broadcast modifier" table (DOC) is checked
+  against `ELEMENT_LANES` when `reference/` is present, and its rule without it; the
+  hardware tests use e = 0, 1, 1q, 0h, 1h, 2h, 3h, 0, 4, 5, 6, 7 (no test we hold runs 0q or
+  the single lanes 1-3 on a multiply: the page alone stands for those rows).
+- **Not judged by any program we hold:** VSAR e = 15 (P17); whether the multiplies touch
+  VCO/VCC/VCE beyond krom reading them back unchanged (P20); VMACQ next to the 48-bit ends;
+  timing (rung 6).
+
+What rung 3 settled: P5 for VMULQ, VMACQ, VRNDP and VRNDN (they exist and do what
+nemu64-test's tests say); P15 (VMACF and VMACU add no rounding constant, against the page's
+"Like VMULF"); P16 (the four clamps, and VMUDL/VMUDN/VMADL/VMADN's being the low one, against
+the page's "signed clamping"); P18 (the VRNDP/VRNDN vs field is a flag, bit 0); P19 (the
+accumulator wraps at 48 bits and the clamps read the wrapped value).

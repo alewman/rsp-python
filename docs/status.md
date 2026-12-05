@@ -3,18 +3,61 @@
 
 Every rung, its command, its count, and the commit and date it was measured at.
 
-## Summary (2026-12-04, rung 2)
+## Summary (2026-12-04, rung 3)
 
 | Rung | Content | State |
 | --- | --- | --- |
 | 0 | decode generated from the n64brew tables; disassembler; handler lint | **passed** at `b834c4a` |
 | 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | **passed** at `9794500` (core and unit tests); board judges through n64-python M2a (below) |
 | 2 | COP2 moves (MFC2, MTC2, CFC2, CTC2), every vector load and store | **passed** at `b1bde2a` (handlers, unit tests, seeded faults) and `4d69e27` (`_fetch` for the board; counts below); board judges through n64-python M2b |
-| 3-6 | multiplies; arithmetic/select/logic; VRCP/VRSQ; pipeline | not started |
+| 3 | multiplies, the 48-bit accumulator, clamping, VRNDP/VRNDN, VMACQ, VSAR, the element table | **passed** at `9759b15` (handlers, unit tests, seeded faults); board judges through n64-python M2c (below) |
+| 4-6 | arithmetic/select/logic; VRCP/VRSQ; pipeline | not started |
 
 Decisions: the four Phase 0 decisions taken; chip-level choices provisional
 ([decisions.md](decisions.md): P1-P9 from rung 0, P4's LWU settled and P10-P12 added at
-rung 1; P2, P3, P4's LWV and P8 settled and P13-P14 added at rung 2). No remote.
+rung 1; P2, P3, P4's LWV and P8 settled and P13-P14 added at rung 2; P5 settled for
+VMULQ, VMACQ, VRNDP and VRNDN and P15-P20 added at rung 3). No remote.
+
+## Rung 3, measured at `9759b15` (2026-12-04)
+
+Commands (from the repository root):
+
+```sh
+nice .venv/bin/python -m pytest -q                                  # CPython 3.14.4
+PYPY_GC_NURSERY=1M nice .venv-pypy/bin/python -m pytest -q          # PyPy 7.3.23 (3.11.15)
+.venv/bin/ruff check . && .venv/bin/ruff format --check .           # ruff 0.16.8
+python3 scripts/seeded_faults.py --python .venv-pypy/bin/python     # a few minutes
+# the board judges, from ../n64-python (its docs/status.md, M2c):
+python3 validation/run_krom_rsp.py --python .venv-pypy/bin/python
+```
+
+| Check | Result |
+| --- | --- |
+| pytest, CPython 3.14.4 | **585 passed** (513 of rungs 0-2 + 72 in `tests/test_multiply.py`) |
+| pytest, PyPy 7.3.23 | **585 passed** |
+| ruff check, ruff format --check | clean |
+| handler lint (`CURRENT_RUNG = 3`) | **93 / 93** handlers written (48 scalar + 28 rung 2 + 17 rung 3), each within the subset; `ELEMENT_LANES` read from `vector/element.py` (the lint now accepts a constant table imported from a package module, if it is integer data there); the 26 seeded lint faults still caught |
+| `tests/test_multiply.py` | 72 tests: nemu64-test's standard programs (39: `op_vmulf` x4, `op_vmulu` x2, `op_vmulq` x2, `op_vmudl` x3, `op_vmudm` x3, `op_vmudn` x3, `op_vmudh` x4, `op_vmacf` x3, `op_vmacu` x3, `op_vmadl` x2, `op_vmadm` x2, `op_vmadn` x4, `op_vmadh` x4; each with the three slices and the vd = vs, vd = vt repeats), the eight "accumulator itself overflowed" programs (VMACF, VMACU, VMADH, VMADL, VMADM, VMADN, VRNDP, VRNDN; up to about 533,000 instructions each), `op_vrndp`/`op_vrndn` (even vs x16, odd vs x16, overwrite-itself, negative clamp: 8 tests), `op_vmacq` (42 accumulators), `op_vsar` (e = 0..14), `stresstests.rs`'s 13 models over a sample (below), the element table against the CPU Core page and as its rule |
+| seeded faults (`scripts/seeded_faults.py`) | **30 / 30 caught** (CPython and PyPy): rungs 1-2's 18; the brief's six (VMACF's rounding constant, run both ways because VMACF has none on hardware: VMACF adding 0x8000 and VMULF missing it; VMUDN's signed operand swapped; the accumulator not sign-extended to 48 bits, as VMUDN's product kept in 32 bits and as `_s48` reading unsigned; VSAR e = 9 reading ACCUM_HI; element 2 (0q) as 4 (0h), and 3 (1q) as 5 (1h); VMULU's clamp passing 0x8000) and three more (VMADH's sum not wrapped at 48 bits, VRNDP ignoring the vs flag, VMACQ's bit-21 test inverted) |
+| krom RSPTest/CP2 VMULF, VMACF, VMUDL, VMUDN, VMADL, VMADN, VSAR through n64-python (rsp-python `9759b15`) | **7 / 7 PASS**, each pixel-identical to its picture (480 / 480 rows); the CP2 programs that need only rungs 2-3 are these seven and LOADSTORE's three (n64-python docs/status.md, M2c) |
+| krom RSPTest/CPU, MEM/IMEM, DMAAlignment-SP, CP2/LOADSTORE through n64-python | unchanged: 14 / 14, PASS, 2 / 2, 3 / 3 (all 27: **27 / 27**, 27 / 27 verdict text, 23 pixel-identical) |
+| nemu64-test's rung-3 tests on the board | **not run**: era3-28's runner (`validation/run_nemu64.py` in n64-python) has not landed (checked 2026-12-04); their expectations are this rung's unit tests (tier 3 facts, run on the core) |
+
+The stress sample: `stresstests.rs` runs all 2^32 input pairs per instruction on a console
+(1h20 each); here its models (restated, including their 48-bit storage between steps and
+VMACF's and VMADH's `as i32` clamp input) run for 16 a-bases (eight consecutive lanes
+each: the ends of every range and nine pseudo-random) x 12 b-bases (32 accumulating steps
+each, as the original's batches) plus all 144 pairs of 12 boundary values, for VMULF,
+VMULU, VMULQ, VMUDL, VMUDM, VMUDN, VMUDH, VMACF, VMACU, VMADL, VMADM, VMADN, VMADH.
+
+Verified versus assumed: verified are the 17 instructions' results and accumulators
+against nemu64-test's hardware-run expectations on the core (fixed data, every element
+form they use, the 48-bit wrap at both ends, VMACQ's 42 cases, VSAR's 15 elements, and the
+stress models on a sample, not on all pairs) and krom's verdicts and pictures on the board.
+Assumed: VSAR e = 15 reads zero (P17: op_vsar stops at 14); that the multiplies leave VCO,
+VCC and VCE alone (P20: krom's programs read them back as their check data, nothing
+stronger); VMACQ near the 48-bit ends (its model says the sign cannot change); timing
+(rung 6).
 
 ## Rung 2, measured at `4d69e27` (2026-12-04)
 
@@ -108,9 +151,9 @@ choices in decisions.md P1-P9 are assumed.
 
 ## Next
 
-Rung 3 (multiplies and the accumulator, clamping) with n64-python M2c: write
-`vector/multiply.py` (VMULF, VMULU, VMULQ, VMUDL/M/N/H and the accumulating forms, VMACQ,
-VRNDN/VRNDP, VSAR), set `CURRENT_RUNG = 3`, restate nemu64-test's `op_vmu*`, `op_vma*`,
-`op_vmulq`, `op_vmacq`, `op_vrnd*`, `op_vsar` and the multiply stress tests as unit tests,
-and run krom's RSPTest/CP2 multiply programs on the board. When era3-28's nemu64-test runner
-lands, run the RSP scalar group and the rung-2 groups through the board too.
+Rungs 4-5 (era3-45): `vector/arith.py`, `select.py`, `logic.py` (they index
+`ELEMENT_LANES` from `vector/element.py`) and `reciprocal.py`; nemu64-test's
+`op_vector_arithmetic`, `op_vmov_vrcp`, `stresstests_div`; rsp-ruination's outputs through
+emu-tools-gpl `tools/rsp-ruination` (era3-44); the rest of krom's CP2 on the board. When
+era3-28's nemu64-test runner lands, run the RSP scalar group and the rung-2 and rung-3
+groups through the board too.
