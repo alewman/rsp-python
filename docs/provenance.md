@@ -15,6 +15,8 @@ their notice kept. Written with rung 0 (2026-12-04); every later rung adds its r
 | `decode.py` | field positions from the same two wiki pages' field tables | facts | clean |
 | `disasm.py` | own; syntax after GNU as and libdragon's `rsp.inc` conventions (`$v00`, `e(0q)`), the broadcast names from CPU Core rev 5539; no code from either | Unlicense (libdragon); facts | clean |
 
+| `vector/loadstore.py` (rung 2) | own, from nemu64-test's expected values for its four rung-2 test files (facts: which bytes go where, written in their source as Rust models; restated as rules, cited per handler; nothing copied) and the CPU Core page rev 5539 (Loads and stores, Scalar loads/stores, 128-bit vector loads, VU/SU Moves) | MIT (facts); CC BY-SA 4.0 (facts) | clean |
+| `core.py` `_fetch` (rung 2) | own: the fetch split out so a board can override it (n64-python M2b's collision rule) | — | clean |
 | `scalar.py`, `core.py` (rung 1) | own, from the n64brew pages' rules (CPU Core rev 5539 "Scalar unit", "Memory access"; Interface rev 5376 for SP_PC; MIPS III rev 4574 for each opcode's MIPS meaning) and nemu64-test's expected values (facts, cited per handler); nothing copied | CC BY-SA 4.0 (facts); MIT (facts) | clean |
 
 ## Tests and scripts
@@ -27,6 +29,7 @@ their notice kept. Written with rung 0 (2026-12-04); every later rung adds its r
 | `tests/test_decode.py`, `tests/test_disasm.py` | own; expected words in `test_disasm.py` worked out by hand from the field tables | — | clean |
 | `scripts/fetch_references.py`, `scripts/fetch_wiki.py` | copied from n64-python (same family, MIT), with the closed-box (`"fetch": false`) entry and the wiki fetch added | MIT (family) | clean |
 | `tests/test_scalar.py` (rung 1) | nemu64-test's RSP scalar programs and expected values (`src/tests/rsp/*.rs`, 9a8b9f7, run on consoles by its author) restated in this repository's assembler syntax: facts, not code; Copyright (c) 2021 lemmy-64 noted in the docstring | MIT (facts) | clean |
+| `tests/test_loadstore.py` (rung 2) | nemu64-test's `op_vector_loads.rs`, `op_vector_stores.rs`, `op_mfc2_mtc2.rs`, `op_cfc2_ctc2.rs` (9a8b9f7): programs, data and expected values restated in this repository's assembler syntax and Python: facts, not code; Copyright (c) 2021 lemmy-64 noted in the docstring | MIT (facts) | clean |
 | `scripts/seeded_faults.py` (rung 1) | own; its form after n64-python's (same family) | MIT (family) | clean |
 | `scripts/pinned_repos.json`, `scripts/pinned_wiki.json` | the RSP's share of n64-python's pins (same revisions) | — | clean |
 
@@ -47,8 +50,18 @@ their notice kept. Written with rung 0 (2026-12-04); every later rung adds its r
   pages above; vr4300-python's handler style (`_branch.py`, `_loadstore.py`, `_shift.py`,
   `_arith.py`; MIT, family). **Not opened:** ares, cen64, MAME, rsp-ruination, any GPL
   emulator. No emulator source was open while the handlers were written.
+- **Rung 2 (2026-12-04), open and read for facts:** nemu64-test `src/tests/rsp/
+  op_vector_loads.rs`, `op_vector_stores.rs`, `op_mfc2_mtc2.rs`, `op_cfc2_ctc2.rs` and the
+  `write_l*v`/`write_s*v` encoders of `src/rsp/rsp_assembler.rs` (MIT); the CPU Core page
+  rev 5539; krom's RSPTest/CP2/LOADSTORE `.asm` sources (Unlicense: which instructions,
+  where the verdicts print, the expected words); n64-python's `sp.py` (family). **Not
+  opened:** ares, cen64, MAME, rsp-ruination (moved aside from n64-python unopened on
+  2026-12-04, LICENCE-ISSUES row 43), any GPL emulator. No emulator source was open while
+  the handlers were written.
 - **No closed-box source is fetched or kept here.** rsp-ruination's pin is recorded with
-  `"fetch": false`: it is built and run from `$EMU_TOOLS_GPL` when rung 4 needs it.
+  `"fetch": false`: it is built and run from `$EMU_TOOLS_GPL` (emu-tools-gpl
+  `tools/rsp-ruination`, era3-44) when rung 4 needs it; this side reads only that tool's
+  documented outputs.
 
 ## Author respect
 

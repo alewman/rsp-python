@@ -10,11 +10,13 @@ cut-down 32-bit MIPS scalar unit and an 8-lane 16-bit vector unit running microc
 4 KB of IMEM over 4 KB of DMEM. Its board is [n64-python](../n64-python), which owns the SP
 interface registers, IMEM/DMEM, the SP DMA engine and the XBUS.
 
-**Status (2026-12-04): rung 1 passes** (the scalar unit, on top of rung 0's decode,
-disassembler and handler lint): the class `RSP` runs the 48 scalar instructions; nemu64-test's
-scalar expectations pass as unit tests on the core, and krom's RSPTest/CPU (14 / 14) and
-RSPTest/MEM/IMEM pass through n64-python's board (its M2a). Counts and commits:
-[docs/status.md](docs/status.md). The vector unit is rungs 2-5. Local git only, no remote.
+**Status (2026-12-04): rung 2 passes** (the COP2 moves and every vector load and store, on
+top of rung 1's scalar unit and rung 0's decode, disassembler and handler lint): the class
+`RSP` runs 76 instructions; nemu64-test's scalar and load/store/move expectations pass as
+unit tests on the core, and krom's RSPTest/CPU (14 / 14), RSPTest/MEM/IMEM and
+RSPTest/CP2/LOADSTORE (3 / 3, pixel-identical) pass through n64-python's board (its M2a and
+M2b). Counts and commits: [docs/status.md](docs/status.md). The vector unit's computational
+rows are rungs 3-5. Local git only, no remote.
 
 ## What this core is
 
@@ -40,8 +42,8 @@ program uploads.
 ```sh
 python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 python -I scripts/fetch_references.py      # wiki revisions, nemu64-test, krom, libdragon
-.venv/bin/python -m pytest                  # rungs 0-1; CPython and PyPy (PYPY_GC_NURSERY=1M)
-python3 scripts/seeded_faults.py            # rung 1's seeded faults, each must be caught
+.venv/bin/python -m pytest                  # rungs 0-2; CPython and PyPy (PYPY_GC_NURSERY=1M)
+python3 scripts/seeded_faults.py            # rungs 1-2's seeded faults, each must be caught
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 python scripts/gen_decode.py --check        # the decode table matches the transcription
 ```

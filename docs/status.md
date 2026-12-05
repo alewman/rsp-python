@@ -3,17 +3,49 @@
 
 Every rung, its command, its count, and the commit and date it was measured at.
 
-## Summary (2026-12-04, rung 1)
+## Summary (2026-12-04, rung 2)
 
 | Rung | Content | State |
 | --- | --- | --- |
 | 0 | decode generated from the n64brew tables; disassembler; handler lint | **passed** at `b834c4a` |
 | 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | **passed** at `9794500` (core and unit tests); board judges through n64-python M2a (below) |
-| 2-6 | vector moves/loads/stores; multiplies; arithmetic/select/logic; VRCP/VRSQ; pipeline | not started |
+| 2 | COP2 moves (MFC2, MTC2, CFC2, CTC2), every vector load and store | **passed** at `b1bde2a` (handlers, unit tests, seeded faults) and `4d69e27` (`_fetch` for the board; counts below); board judges through n64-python M2b |
+| 3-6 | multiplies; arithmetic/select/logic; VRCP/VRSQ; pipeline | not started |
 
 Decisions: the four Phase 0 decisions taken; chip-level choices provisional
-([decisions.md](decisions.md): P1-P9 from rung 0, P4 settled and P10-P12 added at rung 1).
-No remote.
+([decisions.md](decisions.md): P1-P9 from rung 0, P4's LWU settled and P10-P12 added at
+rung 1; P2, P3, P4's LWV and P8 settled and P13-P14 added at rung 2). No remote.
+
+## Rung 2, measured at `4d69e27` (2026-12-04)
+
+Commands (from the repository root):
+
+```sh
+nice .venv/bin/python -m pytest -q                                  # CPython 3.14.4
+PYPY_GC_NURSERY=1M nice .venv-pypy/bin/python -m pytest -q          # PyPy 7.3.23 (3.11.15)
+.venv/bin/ruff check . && .venv/bin/ruff format --check .           # ruff 0.16.8
+python3 scripts/seeded_faults.py --python .venv-pypy/bin/python     # about 1.5 min
+# the board judges, from ../n64-python (its docs/status.md, M2b):
+python3 validation/run_krom_rsp.py --python .venv-pypy/bin/python
+```
+
+| Check | Result |
+| --- | --- |
+| pytest, CPython 3.14.4 | **513 passed** (454 of rungs 0-1 + 59 in `tests/test_loadstore.py`) |
+| pytest, PyPy 7.3.23 | **513 passed** |
+| ruff check, ruff format --check | clean |
+| handler lint (`CURRENT_RUNG = 2`) | **76 / 76** handlers written (48 scalar + 28 rung 2), each within the subset with its five shared helpers; the 26 seeded lint faults still caught |
+| `tests/test_loadstore.py` | 59 tests: nemu64-test's `op_vector_loads` (LBV, LSV, LLV, LDV and the three overflow forms, LQV and LQV at DMEM's end, LRV and LRV at DMEM's start, LPV/LUV/LHV at two bases, LFV and LFV zero-extended, LWV, LTV's 576 cases), `op_vector_stores` (SBV, SSV, SLV, SDV, SQV, SRV at three bases, SPV, SUV, SHV, SFV, SWV, each over 16 alignments x 16 elements; STV's 720 cases), `op_mfc2_mtc2` (MTC2, MFC2), `op_cfc2_ctc2` (CTC2CFC2, both weird-index tests) restated; SWC2 0x01 is SSV and 0x0A SWV; the vector state's names; the board's `_fetch`/`_dmem_*` hooks |
+| seeded faults (`scripts/seeded_faults.py`) | **18 / 18 caught**: rung 1's 10, the brief's six (LQV crossing its 16-byte line, LRV with `& ~16`, SWV decoded at 0x01, LTV writing the wrong register of the group, CFC2 not sign-extending VCO, the element field ignored on a store) and two more (MTC2 wrapping at e = 15, a vector load clamping at DMEM's end) |
+| krom RSPTest/CP2/LOADSTORE through n64-python (LTV, LWV, TransposeMatrix) | **3 / 3 PASS**, each pixel-identical to its picture (n64-python docs/status.md, M2b, at `2ea6983`); TransposeMatrixVMOV waits for VMOV (rung 5) |
+| krom RSPTest/CPU and MEM/IMEM through n64-python | unchanged: 14 / 14 and PASS |
+| nemu64-test's rung-2 tests on the board | **not run**: era3-28's runner (`validation/run_nemu64.py` in n64-python) has not landed; their expectations are this rung's unit tests instead (tier 3 facts, run on the core) |
+
+Verified versus assumed: verified are every vector load, store and move against
+nemu64-test's hardware-run expectations (on the core) and krom's LOADSTORE verdicts and
+pictures (on the board). Assumed: that each vector access is byte by byte (P13: only a CPU
+collision could tell, and n64-python's collision lanes are HYPOTHESIS too); that LWV makes
+no DMEM access; the scalar unit's assumptions of rung 1.
 
 ## Rung 1, measured at `9794500` (2026-12-04)
 
@@ -76,8 +108,9 @@ choices in decisions.md P1-P9 are assumed.
 
 ## Next
 
-Rung 2 (vector moves, loads and stores) with n64-python M2b: write `vector/loadstore.py` and
-the COP2 moves, set `CURRENT_RUNG = 2`, and run nemu64-test `op_vector_loads`,
-`op_vector_stores`, `op_mfc2_mtc2`, `op_cfc2_ctc2` (through era3-28's runner when it exists)
-and krom's RSPTest/CP2 LOADSTORE on the board; settle P2 (SWV) and P3 (LRV). When
-era3-28's nemu64-test runner lands, run the RSP scalar group through the board too.
+Rung 3 (multiplies and the accumulator, clamping) with n64-python M2c: write
+`vector/multiply.py` (VMULF, VMULU, VMULQ, VMUDL/M/N/H and the accumulating forms, VMACQ,
+VRNDN/VRNDP, VSAR), set `CURRENT_RUNG = 3`, restate nemu64-test's `op_vmu*`, `op_vma*`,
+`op_vmulq`, `op_vmacq`, `op_vrnd*`, `op_vsar` and the multiply stress tests as unit tests,
+and run krom's RSPTest/CP2 multiply programs on the board. When era3-28's nemu64-test runner
+lands, run the RSP scalar group and the rung-2 groups through the board too.

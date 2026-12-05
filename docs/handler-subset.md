@@ -8,10 +8,12 @@ takes this form from day one; it is sh2-python's (`docs/handler-subset.md` there
 the pilot of emulator-lineage docs/proposals/2026-11-jit.md), adapted to the RSP.
 `tests/test_handler_subset.py` checks it on the syntax tree.
 
-**At rung 1 the 48 scalar handlers exist** (`scalar.py`) and the lint passes on each; the
-vector unit's arrive with rungs 2-5. The lint also runs on two fixtures (a scalar form and a
-lane-loop vector form) and on 26 seeded faults, each of which it must catch.
-`CURRENT_RUNG` in the test says which rows' handlers must exist (1: all 48 scalar rows).
+**At rung 2, 76 handlers exist**: the 48 scalar ones (`scalar.py`, rung 1) and the 28
+COP2 moves and vector loads and stores (`vector/loadstore.py`, rung 2); the lint passes on
+each. The computational vector rows arrive with rungs 3-5. The lint also runs on two
+fixtures (a scalar form and a lane-loop vector form) and on 26 seeded faults, each of which
+it must catch. `CURRENT_RUNG` in the test says which rows' handlers must exist (2: the 48
+scalar rows and the 28 rung-2 rows).
 `python tests/test_handler_subset.py` prints each handler's footprint.
 
 ## What a handler is
@@ -33,7 +35,7 @@ lane-loop vector form) and on 26 seeded faults, each of which it must catch.
 | `r[0..31]` (32-bit scalar registers) | yes | by subscript only, never rebound |
 | `vr[0..31][0..7]` (16-bit lanes) | yes | lane by lane only (`vr[v][i] = ...`, or through `vd = self.vr[d]`), never a whole register |
 | `acc[0..7]` (48-bit lanes) | yes | by subscript only |
-| `vco`, `vcc`, `vce` (16 bits) | yes | yes |
+| `vco`, `vcc` (16 bits), `vce` (8 bits: decisions.md P14) | yes | yes |
 | `div_in`, `div_out`, `div_dp` (the reciprocal unit, rung 5) | yes | yes |
 | `pc` (the handler's own address + 4) | yes | no |
 | `delay_target` | no | only the branches and jumps |
@@ -52,8 +54,20 @@ no memory object, no clock, no host hook, no pipeline state.
 | `_break` | BREAK: the board sets HALT and BROKE (and the interrupt if INTBREAK) | BREAK only |
 
 Each DMEM access is one the board may need to order against the XBUS and the CPU's DMEM
-accesses (handoff-brief.md, "Boundary"). Whether the vector loads and stores make byte
-accesses or wider ones is rung 2's decision; the list grows there if needed.
+accesses (handoff-brief.md, "Boundary"). The vector loads and stores make one byte access
+per byte (rung 2's choice, HYPOTHESIS: decisions.md P13), so the list did not grow. The
+board may override these methods, and the core's instruction fetch `_fetch` (not a handler
+method: `step` calls it), to see the RSP's accesses: n64-python does, for the CPU/RSP
+collision rule.
+
+## Shared helpers (the lint's `HELPERS`, rung 2)
+
+Methods several handlers call, linted with the same rules as a handler (they may return a
+value): `_vr_byte(v, b)` and `_vr_set_byte(v, b, value)`, a vector register's byte view
+(byte `b` is lane `b >> 1`, its high half when `b` is even); `_vls_address(op, shift)`,
+a vector load's or store's address (`GPR[base] + offset << shift`, 12 bits);
+`_load_scalar(op, size, shift)` and `_store_scalar(op, size, shift)`, LBV-LDV and SBV-SDV.
+Their footprints are folded into each caller's.
 
 ## Constructs
 
@@ -63,7 +77,7 @@ constants and constant tables (tuples of integers, such as the broadcast table, 
 subscript only); `+ - *`, `& | ^ ~ << >>`, unary `-`, comparisons, `not and or`, `in`
 against a tuple of constants; **the lane loop**, `for i in range(N)` with `N` an integer or a
 module constant and no `else`, which a generator unrolls; calls of the methods above, of
-shared methods listed in the lint's `HELPERS` (none yet), and of pure module-level helpers
+shared methods listed in the lint's `HELPERS` (below), and of pure module-level helpers
 that see no `self`; the builtins `int`, `bool` and `range` (in a lane loop only).
 
 Not allowed: any other loop (`while`, a loop over a value), `break`, `continue`,
