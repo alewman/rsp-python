@@ -21,7 +21,7 @@ this repository is built, it pins its own copies the same way.
 | Rung | Content | Exit test |
 | --- | --- | --- |
 | 0 | decode (from the wiki's opcode tables, checked against nemu64-test's assembler encodings, MIT), disassembler, handler lint | every encoding decodes as the tables say; disassembly round-trips; the lint passes and catches its seeded faults. **Passed 2026-12-04** (docs/status.md) |
-| 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | nemu64-test RSP scalar tests; krom RSPTest/CPU |
+| 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | nemu64-test RSP scalar tests; krom RSPTest/CPU. **Passed 2026-12-04** (below; nemu64-test's on the core as unit tests, its board runner still to come) |
 | 2 | vector moves, loads and stores (all forms) | nemu64-test `op_vector_loads`, `op_vector_stores`, `op_mfc2_mtc2`, `op_cfc2_ctc2`; krom CP2 load/store tests |
 | 3 | multiplies and accumulator, clamping | the `op_vmu*`, `op_vma*`, `op_vmulq`, `op_vmacq`, `op_vrnd*`, `op_vsar` tests; the stress tests |
 | 4 | add/sub/compare/select/logic and flags | `op_vector_arithmetic`; rsp-ruination |
@@ -64,3 +64,32 @@ What "every encoding decodes as the tables say" means here, and how it is checke
 
 Not checked at rung 0, and why: what an undefined word does (no evidence: rung 1); whether
 should-be-zero bits are really ignored (HYPOTHESIS P1 in decisions.md); anything that runs.
+
+## Rung 1 (2026-12-04)
+
+The scalar unit (`scalar.py`, 48 handlers) and the class `RSP` (`core.py`); counts and
+commits in docs/status.md. How each judge reaches the core:
+
+- **krom's RSPTest/CPU (14 programs) and MEM/IMEM, through n64-python's board** (M2a,
+  `validation/run_krom_rsp.py` there): the CPU uploads RSP code by SP DMA, starts the RSP,
+  and prints the DMEM results with PASS or FAIL; the board reads the frame buffer. 14 / 14
+  and IMEM pass and match their pictures' verdict text. This is the rung's judge on the
+  board: real programs, real SP DMA, the RSP in the board's timeline. Its reach (the
+  instructions in their RSP code): ADD, ADDU, ADDI, ADDIU, AND, ANDI, OR, ORI, XOR, XORI,
+  NOR, SUB, SUBU, the six shifts, LW, SW, SH, what `la`/`li` expand to (LUI, ORI, ADDIU),
+  BREAK, J, and the PC's wrap with a delay slot across it; not the branches, the links,
+  the misaligned or wrapping DMEM accesses, the byte and halfword loads, COP0.
+- **nemu64-test's RSP scalar tests, on the core** (`tests/test_scalar.py`): their programs
+  and expected values (hardware-run by their author; MIT) restated in this repository's
+  assembler syntax and run on a stand-in board (two banks, HALT/BROKE). This covers what krom
+  does not: misaligned loads and stores wrapping inside DMEM, LWU, every branch with its
+  delay slot and links, BREAK in a delay slot, J/JAL/JR/JALR across the end of IMEM. It is
+  the same evidence (tier 3) run on the core rather than on the board: the board run waits
+  for n64-python's nemu64-test runner (era3-28), which needs vr4300-python rungs 2-3.
+- **Not judged by any program we hold:** what an undefined word does (P6: chosen no-op), the
+  BREAK code field (P10), c16-c31 (P7, the board's choice), timing (rung 6).
+
+What rung 1 settled: P4 and U6 (LWU exists and equals LW: nemu64-test `op_lwu`), the link
+and target masking (12 bits, also from 0xFFC: `op_jal`, `op_jr_jalr`), BREAK's PC in a
+delay slot (the target: `op_break`), misaligned DMEM wrapping at 0xFFF (`op_lw`, `op_sh`,
+`op_sw`).

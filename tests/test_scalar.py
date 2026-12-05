@@ -2,11 +2,12 @@
 """Rung 1: the scalar unit, one test per documented rule.
 
 The programs and expected values are those of nemu64-test's RSP tests (thelemmy, MIT,
-pinned 9a8b9f7, ``src/tests/rsp``), run on real consoles by their author: the facts (which
-words, which results) are re-stated here in this repository's assembler syntax; no code is
-taken. Each test names its source. Where no test program speaks, the rule's document is
-named (n64brew "Reality Signal Processor/CPU Core" rev 5539, "Reality Signal Processor/
-Interface" rev 5376) or it is marked HYPOTHESIS, as in the code.
+pinned 9a8b9f7, ``src/tests/rsp``; Copyright (c) 2021 lemmy-64), run on real consoles by
+their author: the facts (which words, which results) are re-stated here in this
+repository's assembler syntax; no code is taken. Each test names its source. Where no test
+program speaks, the rule's document is named (n64brew "Reality Signal Processor/CPU Core"
+rev 5539, "Reality Signal Processor/Interface" rev 5376) or it is marked HYPOTHESIS, as in
+the code.
 
 The board is a stand-in (``Board`` below): two 4 KiB banks, a register file for COP0, and
 SP_STATUS's HALT and BROKE as BREAK and a SET_HALT write leave them. The real board is

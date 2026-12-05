@@ -15,6 +15,8 @@ their notice kept. Written with rung 0 (2026-12-04); every later rung adds its r
 | `decode.py` | field positions from the same two wiki pages' field tables | facts | clean |
 | `disasm.py` | own; syntax after GNU as and libdragon's `rsp.inc` conventions (`$v00`, `e(0q)`), the broadcast names from CPU Core rev 5539; no code from either | Unlicense (libdragon); facts | clean |
 
+| `scalar.py`, `core.py` (rung 1) | own, from the n64brew pages' rules (CPU Core rev 5539 "Scalar unit", "Memory access"; Interface rev 5376 for SP_PC; MIPS III rev 4574 for each opcode's MIPS meaning) and nemu64-test's expected values (facts, cited per handler); nothing copied | CC BY-SA 4.0 (facts); MIT (facts) | clean |
+
 ## Tests and scripts
 
 | Piece | Source | Licence | Verdict |
@@ -24,6 +26,8 @@ their notice kept. Written with rung 0 (2026-12-04); every later rung adds its r
 | `tests/test_tables.py` | own parser of the pinned wiki revisions in git-ignored `reference/wiki/` | CC BY-SA 4.0 (read, not kept) | clean |
 | `tests/test_decode.py`, `tests/test_disasm.py` | own; expected words in `test_disasm.py` worked out by hand from the field tables | — | clean |
 | `scripts/fetch_references.py`, `scripts/fetch_wiki.py` | copied from n64-python (same family, MIT), with the closed-box (`"fetch": false`) entry and the wiki fetch added | MIT (family) | clean |
+| `tests/test_scalar.py` (rung 1) | nemu64-test's RSP scalar programs and expected values (`src/tests/rsp/*.rs`, 9a8b9f7, run on consoles by its author) restated in this repository's assembler syntax: facts, not code; Copyright (c) 2021 lemmy-64 noted in the docstring | MIT (facts) | clean |
+| `scripts/seeded_faults.py` (rung 1) | own; its form after n64-python's (same family) | MIT (family) | clean |
 | `scripts/pinned_repos.json`, `scripts/pinned_wiki.json` | the RSP's share of n64-python's pins (same revisions) | — | clean |
 
 ## What was open while writing
@@ -38,6 +42,11 @@ their notice kept. Written with rung 0 (2026-12-04); every later rung adds its r
   BSD-3-Clause); rsp-ruination (no licence: a closed box; only its file names were seen, in a
   directory listing of n64-python's checkout); MAME (its RSP trace does not work yet,
   vr4300-python mame-oracle.md trap 4); any GPL emulator.
+- **Rung 1 (2026-12-04), open and read for facts:** nemu64-test `src/tests/rsp/` (the
+  scalar tests, `registers.rs`, `mod.rs`, `wrap_around.rs`, `op_break.rs`; MIT); the n64brew
+  pages above; vr4300-python's handler style (`_branch.py`, `_loadstore.py`, `_shift.py`,
+  `_arith.py`; MIT, family). **Not opened:** ares, cen64, MAME, rsp-ruination, any GPL
+  emulator. No emulator source was open while the handlers were written.
 - **No closed-box source is fetched or kept here.** rsp-ruination's pin is recorded with
   `"fetch": false`: it is built and run from `$EMU_TOOLS_GPL` when rung 4 needs it.
 

@@ -3,16 +3,46 @@
 
 Every rung, its command, its count, and the commit and date it was measured at.
 
-## Summary (2026-12-04)
+## Summary (2026-12-04, rung 1)
 
 | Rung | Content | State |
 | --- | --- | --- |
 | 0 | decode generated from the n64brew tables; disassembler; handler lint | **passed** at `b834c4a` |
-| 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | not started (needs n64-python M2's SP interface) |
+| 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | **passed** at `9794500` (core and unit tests); board judges through n64-python M2a (below) |
 | 2-6 | vector moves/loads/stores; multiplies; arithmetic/select/logic; VRCP/VRSQ; pipeline | not started |
 
-Decisions: the four Phase 0 decisions taken, nine chip-level choices provisional
-([decisions.md](decisions.md)). No remote.
+Decisions: the four Phase 0 decisions taken; chip-level choices provisional
+([decisions.md](decisions.md): P1-P9 from rung 0, P4 settled and P10-P12 added at rung 1).
+No remote.
+
+## Rung 1, measured at `9794500` (2026-12-04)
+
+Commands (from the repository root):
+
+```sh
+nice .venv/bin/python -m pytest -q                                  # CPython 3.14.4
+PYPY_GC_NURSERY=1M nice .venv-pypy/bin/python -m pytest -q          # PyPy 7.3.23 (3.11.15)
+.venv/bin/ruff check . && .venv/bin/ruff format --check .           # ruff 0.16.8
+python3 scripts/seeded_faults.py --python .venv/bin/python          # about 1 min
+# the board judges, from ../n64-python (its docs/status.md, M2a):
+python3 validation/run_krom_rsp.py --python .venv-pypy/bin/python
+```
+
+| Check | Result |
+| --- | --- |
+| pytest, CPython 3.14.4 | **454 passed** (370 of rung 0 + 84 in `tests/test_scalar.py`) |
+| pytest, PyPy 7.3.23 | **454 passed** |
+| handler lint (`CURRENT_RUNG = 1`) | **48 / 48** scalar handlers written, each within the subset; the 26 seeded lint faults still caught |
+| `tests/test_scalar.py` | 84 tests: nemu64-test's RSP scalar expectations restated (wrap_around, op_break x3, PCRegMasking, op_lw/lwu/lh/lb, op_sw x2, op_sh x2, op_sb, op_j, op_jal, op_jr_jalr x6, op_branches x27 cases, op_addi, the shifts' overwrite case), 24 missing MIPS instructions undefined and inert, the vector rows refusing to run, COP0 numbering, the RSP halting itself |
+| seeded faults (`scripts/seeded_faults.py`) | **10 / 10 caught**: the brief's four (PC not wrapping at 4 KiB; a misaligned DMEM word load clamping instead of wrapping; BREAK not reaching the board; DADDU decoded as ADDU) and six more (JAL's link not wrapping, SRA logical, r0 kept, BGEZAL linking before reading rs, SP_PC keeping a pending branch, ADDI trapping) |
+| krom RSPTest/CPU through n64-python (14 programs) | **14 / 14 PASS**, 14 / 14 match their picture's verdict text (n64-python docs/status.md, M2a) |
+| krom RSPTest/MEM/IMEM through n64-python | **PASS**: the PC wraps from 0xFFC to 0x000, a delay slot across the wrap; pixel-identical to its picture |
+| nemu64-test's RSP scalar tests on the board | **not run**: no runner yet (era3-28 builds `validation/run_nemu64.py` in n64-python, and the libdragon IPL3 needs vr4300-python rung 3). Their expectations are this rung's unit tests instead (tier 3 facts, run here on the core, not on the board) |
+
+Verified versus assumed: verified are the scalar results against nemu64-test's hardware-run
+expectations (on the core) and krom's on-screen verdicts (on the board). Assumed: what an
+undefined word does (P6, now a no-op), whether c16-c31 alias c0-c15 (P7, the board's
+choice), one instruction per RCP cycle (rung 6), the BREAK code field's irrelevance.
 
 ## Rung 0, measured at `b834c4a` (2026-12-04)
 
@@ -46,6 +76,8 @@ choices in decisions.md P1-P9 are assumed.
 
 ## Next
 
-Rung 1 (the scalar unit) with n64-python M2: write `scalar.py` and the class `RSP`, set
-`CURRENT_RUNG = 1` in `tests/test_handler_subset.py` (the lint then requires all 48 scalar
-handlers), and run nemu64-test's scalar tests and krom's RSPTest/CPU on the board.
+Rung 2 (vector moves, loads and stores) with n64-python M2b: write `vector/loadstore.py` and
+the COP2 moves, set `CURRENT_RUNG = 2`, and run nemu64-test `op_vector_loads`,
+`op_vector_stores`, `op_mfc2_mtc2`, `op_cfc2_ctc2` (through era3-28's runner when it exists)
+and krom's RSPTest/CP2 LOADSTORE on the board; settle P2 (SWV) and P3 (LRV). When
+era3-28's nemu64-test runner lands, run the RSP scalar group through the board too.

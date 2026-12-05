@@ -8,10 +8,11 @@ takes this form from day one; it is sh2-python's (`docs/handler-subset.md` there
 the pilot of emulator-lineage docs/proposals/2026-11-jit.md), adapted to the RSP.
 `tests/test_handler_subset.py` checks it on the syntax tree.
 
-**At rung 0 no handler exists.** The lint runs on two fixtures (a scalar form and a lane-loop
-vector form, examples of the shape and not the specification) and on 26 seeded faults, each
-of which it must catch. From rung 1 it lints every handler as it is written;
-`CURRENT_RUNG` in the test says which rows' handlers must exist.
+**At rung 1 the 48 scalar handlers exist** (`scalar.py`) and the lint passes on each; the
+vector unit's arrive with rungs 2-5. The lint also runs on two fixtures (a scalar form and a
+lane-loop vector form) and on 26 seeded faults, each of which it must catch.
+`CURRENT_RUNG` in the test says which rows' handlers must exist (1: all 48 scalar rows).
+`python tests/test_handler_subset.py` prints each handler's footprint.
 
 ## What a handler is
 
