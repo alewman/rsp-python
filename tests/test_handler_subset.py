@@ -35,7 +35,7 @@ from rsp_python._decode import FORMS
 SRC = Path(__file__).resolve().parents[1] / "src" / "rsp_python"
 
 #: The rung this repository has reached: every row whose handler is due by it must exist.
-CURRENT_RUNG = 2
+CURRENT_RUNG = 3
 
 #: Architectural state a handler may read (start-here.md; names provisional, rung 1-5).
 #: ``r``: 32 scalar registers; ``vr``: 32 vector registers of 8 lanes; ``acc``: 8 lanes
@@ -97,7 +97,15 @@ class Module:
         self.functions: dict[str, ast.FunctionDef] = {}
         self.methods: dict[str, ast.FunctionDef] = {}
         for node in tree.body:
-            if isinstance(node, ast.Assign) and _is_int_data(node.value):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("rsp_python."):
+                # A constant table shared between modules (rung 3: vector/element.py's
+                # ELEMENT_LANES): a constant here only if it is integer data there.
+                source = SRC.joinpath(*node.module.split(".")[1:]).with_suffix(".py")
+                shared = Module(source, ast.parse(source.read_text(), filename=str(source)))
+                for alias in node.names:
+                    if alias.asname is None and alias.name in shared.constants:
+                        self.constants.add(alias.name)
+            elif isinstance(node, ast.Assign) and _is_int_data(node.value):
                 for target in node.targets:
                     self.constants.update(t.id for t in ast.walk(target) if isinstance(t, ast.Name))
             elif isinstance(node, ast.FunctionDef):
@@ -364,14 +372,15 @@ WRITTEN = sorted(
 
 
 def test_written_handlers_keep_to_the_subset():
-    """Every handler that exists (none at rung 0, the 48 scalar ones at rung 1, and the 28
-    moves, loads and stores at rung 2; docs/status.md counts them)."""
+    """Every handler that exists (none at rung 0, the 48 scalar ones at rung 1, the 28
+    moves, loads and stores at rung 2, the 17 multiplies, VRNDP/VRNDN and VSAR at rung 3;
+    docs/status.md counts them)."""
     errors = []
     for name, path in WRITTEN:
         module = MODULE_FILES[path]
         errors += lint(module, module.methods[name])
     assert not errors, "\n".join(errors)
-    assert len(WRITTEN) == {0: 0, 1: 48, 2: 76}.get(CURRENT_RUNG, len(WRITTEN))
+    assert len(WRITTEN) == {0: 0, 1: 48, 2: 76, 3: 93}.get(CURRENT_RUNG, len(WRITTEN))
 
 
 def test_handlers_due_by_this_rung_exist():

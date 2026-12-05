@@ -13,7 +13,10 @@ load not wrapping inside DMEM, BREAK not reaching the board (so SP_STATUS gets n
 nor BROKE), a 64-bit opcode decoded as legal. The rest aim at the scalar unit's other
 documented rules; rung 2 (era3-42) adds the brief's six for the vector loads, stores and
 moves (LQV crossing its line, LRV with ``& ~16``, SWV at opcode 0x01, LTV's register, CFC2's
-sign extension, an ignored element) and two more. Board-side faults (SP_STATUS, DMA, the
+sign extension, an ignored element) and two more; rung 3 (era3-43) the brief's six for
+the multiplies (VMACF's rounding constant, both ways; VMUDN's signed operand; the 48-bit
+sign extension, two ways; VSAR's slice; a q element as an h; VMULU's clamp at 0x8000) and
+three more. Board-side faults (SP_STATUS, DMA, the
 interrupt, the CPU/RSP collisions) are n64-python's ``scripts/seeded_faults.py``.
 """
 
@@ -150,6 +153,86 @@ FAULTS = [
         "    def _store_scalar",
         "                self._vr_set_byte(v, e + i, self._dmem_read8(min(address + i, 0xFFF)))\n\n"
         "    def _store_scalar",
+    ),
+    # rung 3 (era3-43): the brief's six (the first in both directions: VMACF adds no
+    # rounding constant on hardware, decisions.md P15), then three more
+    (
+        "VMACF adds VMULF's rounding constant (the page's 'like VMULF')",
+        "src/rsp_python/vector/multiply.py",
+        "            acc[i] = (acc[i] + _s16(vs[i]) * _s16(vt[ELEMENT_LANES[e][i]]) * 2) & M48\n"
+        "        for i in range(LANES):\n            vd[i] = _clamp_signed(acc[i])",
+        "            acc[i] = (acc[i] + _s16(vs[i]) * _s16(vt[ELEMENT_LANES[e][i]]) * 2 + ROUND)"
+        " & M48\n        for i in range(LANES):\n            vd[i] = _clamp_signed(acc[i])",
+    ),
+    (
+        "VMULF's rounding constant missing",
+        "src/rsp_python/vector/multiply.py",
+        "            acc[i] = (_s16(vs[i]) * _s16(vt[ELEMENT_LANES[e][i]]) * 2 + ROUND) & M48\n"
+        "        for i in range(LANES):\n            vd[i] = _clamp_signed(acc[i])",
+        "            acc[i] = (_s16(vs[i]) * _s16(vt[ELEMENT_LANES[e][i]]) * 2) & M48\n"
+        "        for i in range(LANES):\n            vd[i] = _clamp_signed(acc[i])",
+    ),
+    (
+        "VMUDN's sign on the wrong operand (vs signed, vt unsigned)",
+        "src/rsp_python/vector/multiply.py",
+        "            acc[i] = (vs[i] * _s16(vt[ELEMENT_LANES[e][i]])) & M48",
+        "            acc[i] = (_s16(vs[i]) * vt[ELEMENT_LANES[e][i]]) & M48",
+    ),
+    (
+        "the accumulator not sign-extended to 48 bits (VMUDN's product kept in 32)",
+        "src/rsp_python/vector/multiply.py",
+        "            acc[i] = (vs[i] * _s16(vt[ELEMENT_LANES[e][i]])) & M48",
+        "            acc[i] = (vs[i] * _s16(vt[ELEMENT_LANES[e][i]])) & 0xFFFFFFFF",
+    ),
+    (
+        "the accumulator read as unsigned (no sign extension from bit 47)",
+        "src/rsp_python/vector/multiply.py",
+        "    return value - ((value & 0x800000000000) << 1)",
+        "    return value",
+    ),
+    (
+        "VSAR e = 9 reads ACCUM_HI instead of ACCUM_MD",
+        "src/rsp_python/vector/multiply.py",
+        "                vd[i] = (acc[i] >> 16) & M16",
+        "                vd[i] = acc[i] >> 32",
+    ),
+    (
+        "element 2 (0q) broadcasting as 4 (0h)",
+        "src/rsp_python/vector/element.py",
+        "    (0, 0, 2, 2, 4, 4, 6, 6),",
+        "    (0, 0, 0, 0, 4, 4, 4, 4),",
+    ),
+    (
+        "element 3 (1q) broadcasting as 5 (1h)",
+        "src/rsp_python/vector/element.py",
+        "    (1, 1, 3, 3, 5, 5, 7, 7),",
+        "    (1, 1, 1, 1, 5, 5, 5, 5),",
+    ),
+    (
+        "VMULU's unsigned clamp passes 0x8000 through",
+        "src/rsp_python/vector/multiply.py",
+        "    if v < 0:\n        return 0\n    if v > 32767:\n        return 0xFFFF\n    return v\n",
+        "    if v < 0:\n        return 0\n    if v > 32768:\n        return 0xFFFF\n    return v\n",
+    ),
+    (
+        "VMADH's sum not wrapped at 48 bits",
+        "src/rsp_python/vector/multiply.py",
+        "acc[i] = (acc[i] + ((_s16(vs[i]) * _s16(vt[ELEMENT_LANES[e][i]])) << 16)) & M48",
+        "acc[i] = acc[i] + ((_s16(vs[i]) * _s16(vt[ELEMENT_LANES[e][i]])) << 16)",
+    ),
+    (
+        "VRNDP ignores the vs field's flag (never shifts by 16)",
+        "src/rsp_python/vector/multiply.py",
+        "        shift = ((op >> 11) & 1) << 4\n        for i in range(LANES):\n"
+        "            a = _s48(acc[i])\n            if a >= 0:",
+        "        shift = 0\n        for i in range(LANES):\n"
+        "            a = _s48(acc[i])\n            if a >= 0:",
+    ),
+    (
+        "VMACQ moves the accumulator when bit 21 is set",
+        "src/rsp_python/vector/multiply.py",
+        "            if (a & VMACQ_STEP) == 0:",
+        "            if (a & VMACQ_STEP) != 0:",
     ),
 ]
 

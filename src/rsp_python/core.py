@@ -28,18 +28,19 @@ An undefined word (no decode row: MULT, the 64-bit opcodes, SYSCALL, the likely 
 Instruction exception (DOC: CPU Core "No traps or exceptions"), and no test program we hold
 runs one; settled by a program that runs each undefined word on a console and dumps the
 registers). A row whose handler a later rung writes (the vector unit's computational
-rows, rungs 3-5) raises
+rows of rungs 4-5) raises
 ``NotImplementedError``: the run stops instead of guessing.
 """
 
 from rsp_python.decode import decode
 from rsp_python.scalar import M32, PC_MASK, Scalar
 from rsp_python.vector.loadstore import LoadStore
+from rsp_python.vector.multiply import Multiply
 
 DMEM_MASK = 0xFFF
 
 
-class RSP(Scalar, LoadStore):
+class RSP(Scalar, LoadStore, Multiply):
     """The N64's RSP core. ``dmem`` and ``imem`` are the board's 4 KiB banks (bytearrays,
     big-endian words); ``cop0_read(n)`` and ``cop0_write(n, value)`` reach the board's
     register ``n`` (0-31 as the instruction gives it); ``on_break()`` is BREAK's effect on
@@ -53,7 +54,8 @@ class RSP(Scalar, LoadStore):
         self.on_break = on_break
         self.r = [0] * 32
         # the vector unit's state: 32 registers of eight 16-bit lanes (rung 2), the
-        # accumulator (rung 3), VCO and VCC (16 bits) and VCE (8 bits: TEST ROM, nemu64-test
+        # accumulator (rung 3: eight lanes, each an unsigned 48-bit number read as signed;
+        # vector/multiply.py), VCO and VCC (16 bits) and VCE (8 bits: TEST ROM, nemu64-test
         # op_cfc2_ctc2, CTC2 of 0x11223344 reads back 0x44), the divider (rung 5)
         self.vr = [[0] * 8 for _ in range(32)]
         self.acc = [0] * 8
