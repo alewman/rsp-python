@@ -35,7 +35,7 @@ from rsp_python._decode import FORMS
 SRC = Path(__file__).resolve().parents[1] / "src" / "rsp_python"
 
 #: The rung this repository has reached: every row whose handler is due by it must exist.
-CURRENT_RUNG = 0
+CURRENT_RUNG = 1
 
 #: Architectural state a handler may read (start-here.md; names provisional, rung 1-5).
 #: ``r``: 32 scalar registers; ``vr``: 32 vector registers of 8 lanes; ``acc``: 8 lanes
@@ -362,13 +362,14 @@ WRITTEN = sorted(
 
 
 def test_written_handlers_keep_to_the_subset():
-    """Every handler that exists (none at rung 0; docs/status.md counts them)."""
+    """Every handler that exists (none at rung 0, the 48 scalar ones at rung 1;
+    docs/status.md counts them)."""
     errors = []
     for name, path in WRITTEN:
         module = MODULE_FILES[path]
         errors += lint(module, module.methods[name])
     assert not errors, "\n".join(errors)
-    assert len(WRITTEN) == {0: 0}.get(CURRENT_RUNG, len(WRITTEN))
+    assert len(WRITTEN) == {0: 0, 1: 48}.get(CURRENT_RUNG, len(WRITTEN))
 
 
 def test_handlers_due_by_this_rung_exist():
