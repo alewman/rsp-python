@@ -17,6 +17,7 @@ n64-python's ``sp.py``, where SP_STATUS, DMA and the interrupt are judged.
 import pytest
 
 from rsp_python import RSP, assemble, decode
+from rsp_python._decode import FORMS
 
 HALTED, BROKE = 1, 2
 
@@ -457,12 +458,12 @@ def test_missing_instructions_are_undefined_and_change_nothing(name):
     assert not any(b.dmem)
 
 
-def test_vector_rows_wait_for_their_rung():
+def test_every_row_has_its_handler():
+    """Since rung 5 no row is left without a handler (core.py's ``_resolve`` raised
+    NotImplementedError for the vector rows until their rung)."""
     b = Board()
-    b.load(0, ["vaddc $v01, $v02, $v03, e(0q)"])
-    b.rsp.set_pc(0)
-    with pytest.raises(NotImplementedError, match="rung"):
-        b.rsp.step()
+    for form in FORMS:
+        assert callable(getattr(b.rsp, form.handler, None)), form.mnemonic
 
 
 # -- COP0: the board's registers ----------------------------------------------------------

@@ -35,7 +35,7 @@ from rsp_python._decode import FORMS
 SRC = Path(__file__).resolve().parents[1] / "src" / "rsp_python"
 
 #: The rung this repository has reached: every row whose handler is due by it must exist.
-CURRENT_RUNG = 3
+CURRENT_RUNG = 5
 
 #: Architectural state a handler may read (start-here.md; names provisional, rung 1-5).
 #: ``r``: 32 scalar registers; ``vr``: 32 vector registers of 8 lanes; ``acc``: 8 lanes
@@ -54,9 +54,10 @@ BUS = frozenset({"_dmem_read8", "_dmem_read16", "_dmem_read32", "_dmem_write8",
 #: BREAK's primitive: the board sets HALT and BROKE (handoff-brief.md, "Boundary").
 CONTROL = frozenset({"_break"})
 #: Methods the handlers share, linted with the same rules (rung 2: the vector register's
-#: byte view, the vector load/store address, the scalar-sized vector loads and stores).
+#: byte view, the vector load/store address, the scalar-sized vector loads and stores;
+#: rung 4: the undocumented computational rows' common rule).
 HELPERS = frozenset({"_vr_byte", "_vr_set_byte", "_vls_address", "_load_scalar",
-                     "_store_scalar"})  # fmt: skip
+                     "_store_scalar", "_vzero"})  # fmt: skip
 BUILTINS = frozenset({"int", "bool", "range"})
 
 BRANCHES = {"J", "JAL", "JR", "JALR", "BEQ", "BNE", "BLEZ", "BGTZ", "BLTZ", "BGEZ", "BLTZAL",
@@ -373,14 +374,15 @@ WRITTEN = sorted(
 
 def test_written_handlers_keep_to_the_subset():
     """Every handler that exists (none at rung 0, the 48 scalar ones at rung 1, the 28
-    moves, loads and stores at rung 2, the 17 multiplies, VRNDP/VRNDN and VSAR at rung 3;
-    docs/status.md counts them)."""
+    moves, loads and stores at rung 2, the 17 multiplies, VRNDP/VRNDN and VSAR at rung 3,
+    the 41 adds, selects, logic rows, VMOV, VNOP and undocumented rows at rung 4 and the six
+    reciprocal rows at rung 5; docs/status.md counts them)."""
     errors = []
     for name, path in WRITTEN:
         module = MODULE_FILES[path]
         errors += lint(module, module.methods[name])
     assert not errors, "\n".join(errors)
-    assert len(WRITTEN) == {0: 0, 1: 48, 2: 76, 3: 93}.get(CURRENT_RUNG, len(WRITTEN))
+    assert len(WRITTEN) == {0: 0, 1: 48, 2: 76, 3: 93, 5: 140}.get(CURRENT_RUNG, len(WRITTEN))
 
 
 def test_handlers_due_by_this_rung_exist():

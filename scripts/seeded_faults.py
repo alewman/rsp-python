@@ -16,7 +16,9 @@ moves (LQV crossing its line, LRV with ``& ~16``, SWV at opcode 0x01, LTV's regi
 sign extension, an ignored element) and two more; rung 3 (era3-43) the brief's six for
 the multiplies (VMACF's rounding constant, both ways; VMUDN's signed operand; the 48-bit
 sign extension, two ways; VSAR's slice; a q element as an h; VMULU's clamp at 0x8000) and
-three more. Board-side faults (SP_STATUS, DMA, the
+three more; rungs 4-5 (era3-45) the brief's six (VADDC not setting VCO, VCL reading the
+wrong half of VCE, VMRG reading VCO instead of VCC, VRCPH not latching, VRSQ's table index
+off by one, an undocumented row as VNOP) and seven more. Board-side faults (SP_STATUS, DMA, the
 interrupt, the CPU/RSP collisions) are n64-python's ``scripts/seeded_faults.py``.
 """
 
@@ -233,6 +235,87 @@ FAULTS = [
         "src/rsp_python/vector/multiply.py",
         "            if (a & VMACQ_STEP) == 0:",
         "            if (a & VMACQ_STEP) != 0:",
+    ),
+    # rungs 4-5 (era3-45): the brief's six, then seven more
+    (
+        "VADDC does not set VCO's carry",
+        "src/rsp_python/vector/arith.py",
+        "            vco |= (s >> 16) << i",
+        "            vco |= 0 << i",
+    ),
+    (
+        "VCL reads the other half of VCE (lane i ^ 4)",
+        "src/rsp_python/vector/select.py",
+        "(((vce >> i) & 1) == 1 and (zero or not carry))",
+        "(((vce >> (i ^ 4)) & 1) == 1 and (zero or not carry))",
+    ),
+    (
+        "VMRG selects by VCO instead of VCC",
+        "src/rsp_python/vector/select.py",
+        "            result = vs[i] if (vcc >> i) & 1 else acc[i] & M16",
+        "            result = vs[i] if (self.vco >> i) & 1 else acc[i] & M16",
+    ),
+    (
+        "VRCPH does not latch the high half",
+        "src/rsp_python/vector/reciprocal.py",
+        "        self.div_in = high\n        self.div_dp = 1\n\n    def _op_vrsq(",
+        "        self.div_dp = 1\n\n    def _op_vrsq(",
+    ),
+    (
+        "VRSQ's table index off by one",
+        "src/rsp_python/vector/reciprocal.py",
+        "RSQ_TABLE[index]",
+        "RSQ_TABLE[(index + 1) & 511]",
+    ),
+    (
+        "an undocumented row (VSUT) executes as VNOP",
+        "src/rsp_python/vector/arith.py",
+        '"""VSUT (0x12, undocumented): ACCUM_LO<i> = vs<i> + vt<e(i)>; vd<i> = 0."""\n'
+        "        self._vzero(op)",
+        '"""VSUT (0x12, undocumented): ACCUM_LO<i> = vs<i> + vt<e(i)>; vd<i> = 0."""',
+    ),
+    (
+        "VADD ignores the carry in",
+        "src/rsp_python/vector/arith.py",
+        "            s = _s16(vs[i]) + _s16(acc[i] & M16) + ((vco >> i) & 1)",
+        "            s = _s16(vs[i]) + _s16(acc[i] & M16)",
+    ),
+    (
+        "VCH never sets VCE",
+        "src/rsp_python/vector/select.py",
+        "                vce |= int(total == -1) << i",
+        "                vce |= 0",
+    ),
+    (
+        "VLT ignores VCO on equal lanes",
+        "src/rsp_python/vector/select.py",
+        "            lt = _s16(s) < _s16(t) or (s == t and on_equal == 1)",
+        "            lt = _s16(s) < _s16(t)",
+    ),
+    (
+        "VRCP keeps the latch loaded (rsp-ruination's model)",
+        "src/rsp_python/vector/reciprocal.py",
+        "        self.div_out = result >> 16\n        self.div_dp = 0\n\n    def _op_vrcpl(",
+        "        self.div_out = result >> 16\n\n    def _op_vrcpl(",
+    ),
+    (
+        "a negative input below -32768 takes -x, not ~x, as its magnitude",
+        "src/rsp_python/vector/reciprocal.py",
+        "        return x ^ M32",
+        "        return (0x100000000 - x) & M32",
+    ),
+    (
+        "VMOV ignores the element field (vd<de> = vt<de>)",
+        "src/rsp_python/vector/select.py",
+        "        vd[de] = acc[de] & M16",
+        "        vd[de] = vt[de]",
+    ),
+    (
+        "a logic row (VNXOR) leaves ACCUM_LO alone",
+        "src/rsp_python/vector/logic.py",
+        "            result = ~(vs[i] ^ acc[i]) & M16\n"
+        "            acc[i] = (acc[i] & ACC_HIGH_BITS) | result",
+        "            result = ~(vs[i] ^ acc[i]) & M16\n            acc[i] = acc[i]",
     ),
 ]
 

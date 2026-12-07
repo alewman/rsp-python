@@ -27,20 +27,23 @@ An undefined word (no decode row: MULT, the 64-bit opcodes, SYSCALL, the likely 
 ...) changes nothing but the PC (HYPOTHESIS, decisions.md P6: the RSP has no Reserved
 Instruction exception (DOC: CPU Core "No traps or exceptions"), and no test program we hold
 runs one; settled by a program that runs each undefined word on a console and dumps the
-registers). A row whose handler a later rung writes (the vector unit's computational
-rows of rungs 4-5) raises
-``NotImplementedError``: the run stops instead of guessing.
+registers). Every row has its handler since rung 5 (``_resolve`` would raise
+``NotImplementedError`` for a row without one: the run stops instead of guessing).
 """
 
 from rsp_python.decode import decode
 from rsp_python.scalar import M32, PC_MASK, Scalar
+from rsp_python.vector.arith import Arith
 from rsp_python.vector.loadstore import LoadStore
+from rsp_python.vector.logic import Logic
 from rsp_python.vector.multiply import Multiply
+from rsp_python.vector.reciprocal import Reciprocal
+from rsp_python.vector.select import Select
 
 DMEM_MASK = 0xFFF
 
 
-class RSP(Scalar, LoadStore, Multiply):
+class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
     """The N64's RSP core. ``dmem`` and ``imem`` are the board's 4 KiB banks (bytearrays,
     big-endian words); ``cop0_read(n)`` and ``cop0_write(n, value)`` reach the board's
     register ``n`` (0-31 as the instruction gives it); ``on_break()`` is BREAK's effect on
@@ -56,7 +59,9 @@ class RSP(Scalar, LoadStore, Multiply):
         # the vector unit's state: 32 registers of eight 16-bit lanes (rung 2), the
         # accumulator (rung 3: eight lanes, each an unsigned 48-bit number read as signed;
         # vector/multiply.py), VCO and VCC (16 bits) and VCE (8 bits: TEST ROM, nemu64-test
-        # op_cfc2_ctc2, CTC2 of 0x11223344 reads back 0x44), the divider (rung 5)
+        # op_cfc2_ctc2, CTC2 of 0x11223344 reads back 0x44), the reciprocal unit (rung 5,
+        # vector/reciprocal.py: div_in the latched high half, div_dp whether it is loaded,
+        # div_out the last result's high half)
         self.vr = [[0] * 8 for _ in range(32)]
         self.acc = [0] * 8
         self.vco = self.vcc = self.vce = 0
