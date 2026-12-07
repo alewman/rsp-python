@@ -10,15 +10,18 @@ cut-down 32-bit MIPS scalar unit and an 8-lane 16-bit vector unit running microc
 4 KB of IMEM over 4 KB of DMEM. Its board is [n64-python](../n64-python), which owns the SP
 interface registers, IMEM/DMEM, the SP DMA engine and the XBUS.
 
-**Status (2026-12-04): rung 3 passes** (the multiplies, the 48-bit accumulator, the
-clamps, VRNDP/VRNDN, VMACQ and VSAR, on top of rung 2's COP2 moves and vector loads and
-stores, rung 1's scalar unit and rung 0's decode, disassembler and handler lint): the class
-`RSP` runs 93 instructions; nemu64-test's scalar, load/store/move and multiply
-expectations pass as unit tests on the core, and krom's RSPTest/CPU (14 / 14),
-RSPTest/MEM/IMEM, RSPTest/CP2/LOADSTORE (3 / 3) and the CP2 multiply programs (VMULF,
-VMACF, VMUDL, VMUDN, VMADL, VMADN, VSAR: 7 / 7, pixel-identical) pass through n64-python's
-board (its M2a, M2b, M2c). Counts and commits: [docs/status.md](docs/status.md). The rest
-of the vector unit is rungs 4-5. Local git only, no remote.
+**Status (2026-12-07): rung 5 passes**: the whole vector unit (rungs 4-5: adds and
+subtracts, compares, clips, merge, logic, VMOV, VNOP and the undocumented rows, with the
+flags' update rules; the reciprocal unit and its generated tables), on rung 3's multiplies
+and accumulator, rung 2's COP2 moves and vector loads and stores, rung 1's scalar unit and
+rung 0's decode, disassembler and handler lint. The class `RSP` runs all 140 rows;
+nemu64-test's scalar, load/store/move, multiply, arithmetic and reciprocal expectations
+pass as unit tests on the core; rsp-ruination's vector model (a detector, through
+emu-tools-gpl) agrees on every stream record and on random states but for five classified
+corners where hardware-run tests or unobservability decide; krom's RSPTest/CPU, MEM/IMEM
+and all 38 CP2 programs run through n64-python's board (CP2: 31 PASS, 7 classified; its
+M2a-M2d). Counts and commits: [docs/status.md](docs/status.md). Rung 6, the pipeline, is
+next. Local git only, no remote.
 
 ## What this core is
 
@@ -44,10 +47,12 @@ program uploads.
 ```sh
 python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 python -I scripts/fetch_references.py      # wiki revisions, nemu64-test, krom, libdragon
-.venv/bin/python -m pytest                  # rungs 0-3; CPython and PyPy (PYPY_GC_NURSERY=1M)
-python3 scripts/seeded_faults.py            # rungs 1-3's seeded faults, each must be caught
+.venv/bin/python -m pytest                  # rungs 0-5; CPython and PyPy (PYPY_GC_NURSERY=1M)
+python3 scripts/seeded_faults.py            # rungs 1-5's seeded faults, each must be caught
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 python scripts/gen_decode.py --check        # the decode table matches the transcription
+python scripts/gen_reciprocal.py --check    # the VRCP/VRSQ tables match their definitions
+EMU_TOOLS_GPL=... python3 validation/run_rsp_ruination.py   # rsp-ruination's model, a detector
 ```
 
 ```python

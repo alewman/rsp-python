@@ -8,13 +8,16 @@ takes this form from day one; it is sh2-python's (`docs/handler-subset.md` there
 the pilot of emulator-lineage docs/proposals/2026-11-jit.md), adapted to the RSP.
 `tests/test_handler_subset.py` checks it on the syntax tree.
 
-**At rung 3, 93 handlers exist**: the 48 scalar ones (`scalar.py`, rung 1), the 28
-COP2 moves and vector loads and stores (`vector/loadstore.py`, rung 2) and the 17
-multiplies, VRNDP/VRNDN and VSAR (`vector/multiply.py`, rung 3); the lint passes on each.
-The other computational vector rows arrive with rungs 4-5. The lint also runs on two
+**At rung 5, all 140 handlers exist**: the 48 scalar ones (`scalar.py`, rung 1), the 28
+COP2 moves and vector loads and stores (`vector/loadstore.py`, rung 2), the 17
+multiplies, VRNDP/VRNDN and VSAR (`vector/multiply.py`, rung 3), the 41 rows of rung 4
+(`vector/arith.py` 22: VADD, VSUB, VABS, VADDC, VSUBC and 17 undocumented rows;
+`vector/select.py` 9: VLT, VEQ, VNE, VGE, VCL, VCH, VCR, VMRG, VMOV; `vector/logic.py` 10:
+the six logic rows, the undocumented V46 and V47, VNOP, VNULL) and the six reciprocal rows
+(`vector/reciprocal.py`, rung 5); the lint passes on each. The lint also runs on two
 fixtures (a scalar form and a lane-loop vector form) and on 26 seeded faults, each of which
-it must catch. `CURRENT_RUNG` in the test says which rows' handlers must exist (3: the 48
-scalar rows, the 28 rung-2 rows and the 17 rung-3 rows).
+it must catch. `CURRENT_RUNG` in the test says which rows' handlers must exist (5: every
+row).
 `python tests/test_handler_subset.py` prints each handler's footprint.
 
 ## What a handler is
@@ -67,8 +70,21 @@ Methods several handlers call, linted with the same rules as a handler (they may
 value): `_vr_byte(v, b)` and `_vr_set_byte(v, b, value)`, a vector register's byte view
 (byte `b` is lane `b >> 1`, its high half when `b` is even); `_vls_address(op, shift)`,
 a vector load's or store's address (`GPR[base] + offset << shift`, 12 bits);
-`_load_scalar(op, size, shift)` and `_store_scalar(op, size, shift)`, LBV-LDV and SBV-SDV.
-Their footprints are folded into each caller's.
+`_load_scalar(op, size, shift)` and `_store_scalar(op, size, shift)`, LBV-LDV and SBV-SDV;
+`_vzero(op)` (rung 4), the rule the 19 undocumented computational rows share (ACCUM_LO =
+vs + vt<e(i)>, vd = 0). Their footprints are folded into each caller's.
+
+Pure module-level helpers (rungs 4-5): `_s16`, `_clamp16` (arith.py, select.py);
+`_leading_zeros` (five comparisons, no loop), `_magnitude`, `_rcp`, `_rsq`, `_sign_extend16`
+(reciprocal.py). The reciprocal tables are integer tuples imported from the generated
+`vector/_reciprocal_tables.py`, as `ELEMENT_LANES` is from `element.py`.
+
+**No scratch storage** (rung 4): a handler has no temporary vector, and lane i of vd may be
+a lane another lane of vt is read from (vd = vt with a broadcast). The rung-4 rows and the
+single-lane rows therefore copy the eight operand lanes vt<e(i)> into ACCUM_LO first, which
+each of them overwrites anyway, and compute from there (decisions.md P22: a modelling
+device, consistent with the console tests, not a hardware claim). A code generator sees two
+lane loops.
 
 ## Constructs
 

@@ -3,7 +3,7 @@
 
 Every rung, its command, its count, and the commit and date it was measured at.
 
-## Summary (2026-12-04, rung 3)
+## Summary (2026-12-07, rung 5)
 
 | Rung | Content | State |
 | --- | --- | --- |
@@ -11,12 +11,54 @@ Every rung, its command, its count, and the commit and date it was measured at.
 | 1 | scalar unit, IMEM wrap, DMEM misalignment, BREAK | **passed** at `9794500` (core and unit tests); board judges through n64-python M2a (below) |
 | 2 | COP2 moves (MFC2, MTC2, CFC2, CTC2), every vector load and store | **passed** at `b1bde2a` (handlers, unit tests, seeded faults) and `4d69e27` (`_fetch` for the board; counts below); board judges through n64-python M2b |
 | 3 | multiplies, the 48-bit accumulator, clamping, VRNDP/VRNDN, VMACQ, VSAR, the element table | **passed** at `9759b15` (handlers, unit tests, seeded faults); board judges through n64-python M2c (below) |
-| 4-6 | arithmetic/select/logic; VRCP/VRSQ; pipeline | not started |
+| 4 | adds and subtracts, compares, clips, merge, logic, VMOV, VNOP, the undocumented rows; the flags' update rules | **passed** at `8c574c0` (handlers, unit tests, seeded faults, the rsp-ruination detector); board judges through n64-python M2d |
+| 5 | VRCP, VRCPL, VRCPH, VRSQ, VRSQL, VRSQH; the tables | **passed** at `8c574c0` (handlers, generated tables, unit tests, seeded faults); board judges through n64-python M2d |
+| 6 | pipeline: dual issue, latencies, stalls, the pairing bug | not started |
 
 Decisions: the four Phase 0 decisions taken; chip-level choices provisional
 ([decisions.md](decisions.md): P1-P9 from rung 0, P4's LWU settled and P10-P12 added at
 rung 1; P2, P3, P4's LWV and P8 settled and P13-P14 added at rung 2; P5 settled for
-VMULQ, VMACQ, VRNDP and VRNDN and P15-P20 added at rung 3). No remote.
+VMULQ, VMACQ, VRNDP and VRNDN and P15-P20 added at rung 3; P5 settled for VSUB, VSUBC and
+the 19 undocumented rows and P21-P27 added at rungs 4-5). No remote.
+
+## Rungs 4 and 5, measured at `8c574c0` (2026-12-07)
+
+Commands (from the repository root):
+
+```sh
+nice .venv/bin/python -m pytest -q                                  # CPython 3.14.4
+PYPY_GC_NURSERY=1M nice .venv-pypy/bin/python -m pytest -q          # PyPy 7.3.23 (3.11.15)
+.venv/bin/ruff check . && .venv/bin/ruff format --check .           # ruff 0.16.8
+python3 scripts/gen_reciprocal.py --check
+python3 scripts/seeded_faults.py --python .venv-pypy/bin/python     # about an hour on a loaded machine
+export EMU_TOOLS_GPL=/data/emu/emu-tools-gpl                        # the machine's checkout
+python3 validation/run_rsp_ruination.py --python .venv-pypy/bin/python   # about 40 s
+# the board judges, from ../n64-python (its docs/status.md, M2d):
+python3 validation/run_krom_rsp.py --python .venv-pypy/bin/python
+```
+
+| Check | Result |
+| --- | --- |
+| pytest, CPython 3.14.4 | **646 passed** (585 of rungs 0-3, less rung 1's "vector rows wait" test, now "every row has its handler"; + 41 in `tests/test_arith.py` + 20 in `tests/test_reciprocal.py`) |
+| pytest, PyPy 7.3.23 | **646 passed** |
+| ruff check, ruff format --check | clean |
+| `scripts/gen_reciprocal.py --check` | current (512 + 512 entries) |
+| handler lint (`CURRENT_RUNG = 5`) | **140 / 140** handlers written (93 of rungs 1-3 + 41 rung 4 + 6 rung 5), each within the subset; one shared helper added (`_vzero`); the reciprocal tables imported as integer data from `vector/_reciprocal_tables.py`; the 26 seeded lint faults still caught |
+| `tests/test_arith.py` | 41 tests, nemu64-test `op_vector_arithmetic`: every one of its tests over 16 elements x 16 flag presets x (2 or 1) vs variations x 5 register arrangements, 19,456 programs, each checked on vd, VCO, VCC, VCE and the three accumulator slices; VNOP/VNULL ignoring their fields |
+| `tests/test_reciprocal.py` | 20 tests, nemu64-test `op_vmov_vrcp` and `stresstests_div`: the tables generated and current, and equal to a second statement of the definitions; the 1,024 entries read back through the core; all 65,536 16-bit inputs of VRCP and VRSQ; the 32 chosen 32-bit inputs; the stress tests on 196,608 inputs per pair (every high half x 3 low halves; the console runs all 2^32); VMOV's 2,048 and each reciprocal row's 2,880 register/element programs; HighUsesOutput in the original's order; the latch's 32 combinations and its flag over all 65,536 high halves |
+| seeded faults (`scripts/seeded_faults.py`) | **43 / 43 caught** (PyPy, run on `8c574c0`'s tree; the CPython run was not repeated this rung): rungs 1-3's 30; the brief's six (VADDC not setting VCO; VCL reading the other half of VCE, lane i ^ 4; VMRG selecting by VCO; VRCPH not latching; VRSQ's table index off by one; VSUT executing as VNOP) and seven more (VADD ignoring the carry in, VCH never setting VCE, VLT ignoring VCO on equal lanes, VRCP keeping the latch loaded as rsp-ruination's model does, ~x replaced by -x below -32768, VMOV ignoring the element, VNXOR leaving ACCUM_LO alone) |
+| rsp-ruination's model (OBSERVED, a detector: emu-tools-gpl `rspr-model` at c766413) | stream: **1,310,720 / 1,310,720 records equal** (40 opcodes x 4 slices x 512 tests x 16 elements); random states: 81,920 records, 75,777 equal, **6,143 classified** (latch-after-use 4,074; vrcp-clears-latch 1,987; vcl-sum-0x10000 32; acc-reads-vt-after-write 13; combinations of these 37), **0 unexplained** (validation.md, rungs 4-5) |
+| krom RSPTest/CP2 through n64-python (rsp-python `8c574c0`) | all 38: **31 PASS, 7 classified** (VMULQ's picture laid out apart; VINST, VINSQ, VINSN, VSUM, V30/V31 and VNULL's ACCUM_LO against krom's check data, where nemu64-test asserts the core's answer: n64-python docs/status.md, M2d); the 27 earlier krom RSP programs unchanged (27 / 27) |
+| nemu64-test's rung-4 and rung-5 tests on the board | **not run**: era3-28's runner (`validation/run_nemu64.py` in n64-python) has not landed (checked 2026-12-07); their expectations are this rung's unit tests (tier 3 facts, run on the core) |
+
+Verified versus assumed: verified are the 47 rung-4/5 rows' results, accumulator slices and
+flags against nemu64-test's hardware-run expectations on the core (at the tests' data and
+flag presets), the tables and the reciprocal function over every 16-bit input and a
+sample of 32-bit inputs, the latch's rules, and krom's CP2 verdicts on the board.
+Corroborated, not verified: the rung-4 rules at other data (rsp-ruination's model agrees on
+every stream record). Assumed: that the single-lane rows leave the flags alone (P23,
+OBSERVED only); the classified RESERVED rows' reading (a late accumulator write, rung 6);
+div_in's value after use (unobservable); timing (rung 6).
 
 ## Rung 3, measured at `9759b15` (2026-12-04)
 
@@ -151,9 +193,9 @@ choices in decisions.md P1-P9 are assumed.
 
 ## Next
 
-Rungs 4-5 (era3-45): `vector/arith.py`, `select.py`, `logic.py` (they index
-`ELEMENT_LANES` from `vector/element.py`) and `reciprocal.py`; nemu64-test's
-`op_vector_arithmetic`, `op_vmov_vrcp`, `stresstests_div`; rsp-ruination's outputs through
-emu-tools-gpl `tools/rsp-ruination` (era3-44); the rest of krom's CP2 on the board. When
-era3-28's nemu64-test runner lands, run the RSP scalar group and the rung-2 and rung-3
-groups through the board too.
+Rung 6 (the pipeline: dual issue, latencies, stalls, the pairing bug; nemu64-test
+`rsp_timing`, with n64-python M6), which also owns the undocumented rows' accumulator write
+timing that krom's RESERVED pictures suggest. When era3-28's nemu64-test runner lands, run
+the RSP scalar group and the rung-2 to rung-5 groups through the board. Open choices to
+settle by a console run: P23 (the single-lane rows and the flags), P17 (VSAR e = 15), P20
+(the multiplies and the flags).
