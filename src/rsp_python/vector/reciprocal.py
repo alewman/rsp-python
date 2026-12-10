@@ -63,23 +63,9 @@ RESULT_OF_MINUS_32768 = 0xFFFF0000
 
 
 def _leading_zeros(x):
-    """The number of leading zeros of a nonzero 32-bit number."""
-    n = 0
-    if x < 0x10000:
-        n += 16
-        x <<= 16
-    if x < 0x1000000:
-        n += 8
-        x <<= 8
-    if x < 0x10000000:
-        n += 4
-        x <<= 4
-    if x < 0x40000000:
-        n += 2
-        x <<= 2
-    if x < 0x80000000:
-        n += 1
-    return n
+    """The number of leading zeros of a nonzero 32-bit number (Rust: ``x.leading_zeros()``
+    on a u32)."""
+    return 32 - x.bit_length()
 
 
 def _magnitude(x):

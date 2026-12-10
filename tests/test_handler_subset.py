@@ -58,7 +58,32 @@ CONTROL = frozenset({"_break"})
 #: rung 4: the undocumented computational rows' common rule).
 HELPERS = frozenset({"_vr_byte", "_vr_set_byte", "_vls_address", "_load_scalar",
                      "_store_scalar", "_vzero"})  # fmt: skip
+#: Builtins a handler or helper may name: each pure and deterministic, with no hidden
+#: state, integer-only, and given an exact Rust equivalent in docs/handler-subset.md
+#: ("Builtins"; Aubrey 2026-12-10), each with its argument count. ``range`` only as a lane
+#: loop's iterator (``for i in 0..N``).
 BUILTINS = frozenset({"int", "bool", "range"})
+BUILTIN_ARITY = {"int": 1, "bool": 1, "range": 1}
+#: Integer methods, called on an integer with no arguments: ``x.bit_length()`` is Rust's
+#: ``32 - x.leading_zeros()`` on a u32 (``64 -`` on a u64). Same rule as BUILTINS.
+INT_METHODS = frozenset({"bit_length"})
+
+
+def _not_an_integer(node: ast.expr, functions: dict) -> bool:
+    """Whether the lint can see that ``node`` is not an integer (a bool, a tuple, a string,
+    a function); a name or an arithmetic expression it takes as one."""
+    if isinstance(node, ast.Constant):
+        return type(node.value) is not int
+    if isinstance(node, ast.Tuple | ast.Compare | ast.BoolOp):
+        return True
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return True
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id == "bool"
+    if isinstance(node, ast.Name):
+        return node.id in functions or node.id in BUILTINS or node.id == "self"
+    return False
+
 
 BRANCHES = {"J", "JAL", "JR", "JALR", "BEQ", "BNE", "BLEZ", "BGTZ", "BLTZ", "BGEZ", "BLTZAL",
             "BGEZAL"}  # fmt: skip
@@ -262,11 +287,19 @@ def check_function(
                 bad(node, f"assigns the module constant {name}")
         elif isinstance(node, ast.Attribute):
             base = node.value
+            attr = node.attr
+            parent = parents.get(node)
+            if attr in INT_METHODS and not (isinstance(base, ast.Name) and base.id == "self"):
+                if not (isinstance(parent, ast.Call) and parent.func is node):
+                    bad(node, f"{attr} only called")
+                elif parent.args or parent.keywords:
+                    bad(node, f".{attr}() takes no arguments")
+                if _not_an_integer(base, module.functions):
+                    bad(node, f".{attr}() on a value that is not an integer")
+                continue
             if not (isinstance(base, ast.Name) and base.id == "self"):
                 bad(node, f"attribute .{node.attr} of something other than self")
                 continue
-            attr = node.attr
-            parent = parents.get(node)
             if isinstance(parent, ast.Call) and parent.func is node:
                 if attr in BUS or attr in CONTROL or attr in HELPERS:
                     fp.calls.add(attr)
@@ -314,6 +347,8 @@ def check_function(
                     bad(node, "range() only as a lane loop's iterator")
                 elif func.id in module.functions:
                     fp.calls.add(func.id)
+                elif len(node.args) != BUILTIN_ARITY[func.id] or node.keywords:
+                    bad(node, f"{func.id} takes exactly {BUILTIN_ARITY[func.id]} argument(s)")
             elif not isinstance(func, ast.Attribute):
                 bad(node, "calls only by name")
     return errors, fp
@@ -425,6 +460,7 @@ CLEAN_SCALAR = (
     "        d = (op >> 11) & 31\n"
     "        r[d] = (r[(op >> 21) & 31] + r[(op >> 16) & 31]) & M32\n"
     "        r[d] = r[d] | self._dmem_read8(r[d] & 0xFFF)\n"
+    "        r[d] = (32 - r[d].bit_length()) | int(r[d] == 0)\n"
 )
 CLEAN_VECTOR = (
     '        """A lane form: vd<i> = vs<i> & vt<e(i)>, acc low lanes the same."""\n'
@@ -475,6 +511,16 @@ def test_the_lint_passes_a_clean_handler(body):
         "        self._break()\n",  # BREAK's effect outside BREAK
         "        self.delay_target = 4\n",  # a branch's effect outside the branches
         "        self.r[1] = self._cop0_read(4)\n",  # COP0 outside MFC0
+        # The builtin rule (Aubrey 2026-12-10): pure integer builtins with a Rust equivalent.
+        "        self.r[1] = max(op, 1)\n",  # a candidate builtin, not yet allowed
+        "        self.r[1] = min(op, 1)\n",  # a candidate builtin, not yet allowed
+        "        self.r[1] = int(op, 2)\n",  # a listed builtin with the wrong arity
+        "        self.r[1] = op.to_bytes(4)\n",  # an integer method off the list
+        "        self.r[1] = op.bit_length(2)\n",  # bit_length with an argument
+        "        self.r[1] = (op > 1).bit_length()\n",  # bit_length on a comparison
+        "        self.r[1] = True.bit_length()\n",  # bit_length on a bool
+        "        self.r[1] = _s16.bit_length()\n",  # bit_length on a helper
+        "        self.r[1] = op.bit_length\n",  # bit_length not called
     ],
 )
 def test_the_lint_catches_a_seeded_fault(fault):
