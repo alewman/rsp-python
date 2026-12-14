@@ -18,7 +18,10 @@ the multiplies (VMACF's rounding constant, both ways; VMUDN's signed operand; th
 sign extension, two ways; VSAR's slice; a q element as an h; VMULU's clamp at 0x8000) and
 three more; rungs 4-5 (era3-45) the brief's six (VADDC not setting VCO, VCL reading the
 wrong half of VCE, VMRG reading VCO instead of VCC, VRCPH not latching, VRSQ's table index
-off by one, an undocumented row as VNOP) and seven more. Board-side faults (SP_STATUS, DMA, the
+off by one, an undocumented row as VNOP) and seven more; rung 6's first part (2026-12-13)
+eight for the pipeline's time (MFC0's latency, the vector latency, the branch bubble, which
+units pair, the vector conflict, the store-after-load stall, the delay slot and a misaligned
+target pairing). Board-side faults (SP_STATUS, DMA, the
 interrupt, the CPU/RSP collisions) are n64-python's ``scripts/seeded_faults.py``.
 """
 
@@ -316,6 +319,59 @@ FAULTS = [
         "            result = ~(vs[i] ^ acc[i]) & M16\n"
         "            acc[i] = (acc[i] & ACC_HIGH_BITS) | result",
         "            result = ~(vs[i] ^ acc[i]) & M16\n            acc[i] = acc[i]",
+    ),
+    # rung 6, first part (2026-12-13): the pipeline's time (pipeline.py, core.next_issue)
+    (
+        "MFC0's result has latency 1, not 3",
+        "src/rsp_python/pipeline.py",
+        "            return OpInfo(False, (), rt, LOAD_LATENCY, 0, 0, 0, 0, True, True, False)\n"
+        "        return OpInfo(False, (rt,), 0, SCALAR_LATENCY, 0, 0, 0, 0, True, True, False)\n"
+        '    if kind == "mvec":',
+        "            return OpInfo(False, (), rt, SCALAR_LATENCY, 0, 0, 0, 0, True, True, False)\n"
+        "        return OpInfo(False, (rt,), 0, SCALAR_LATENCY, 0, 0, 0, 0, True, True, False)\n"
+        '    if kind == "mvec":',
+    ),
+    (
+        "a vector register's latency 3, not 4",
+        "src/rsp_python/pipeline.py",
+        "SCALAR_LATENCY, LOAD_LATENCY, VECTOR_LATENCY = 1, 3, 4",
+        "SCALAR_LATENCY, LOAD_LATENCY, VECTOR_LATENCY = 1, 3, 3",
+    ),
+    (
+        "a taken branch has no bubble",
+        "src/rsp_python/core.py",
+        "            self._bubble_at = t + 2",
+        "            self._bubble_at = t + 1",
+    ),
+    (
+        "two VU (or two SU) instructions dual-issue, an SU and a VU do not",
+        "src/rsp_python/pipeline.py",
+        "        first.vu != second.vu",
+        "        first.vu == second.vu",
+    ),
+    (
+        "a pair forms although the first writes a vector register the second reads",
+        "src/rsp_python/pipeline.py",
+        "        and not first.vr_def & (second.vr_use | second.vr_def)",
+        "        and not first.vr_def & second.vr_def",
+    ),
+    (
+        "the store-after-load stall at three cycles instead of two",
+        "src/rsp_python/core.py",
+        "        if info.store and t == self._load_at + 2:",
+        "        if info.store and t == self._load_at + 3:",
+    ),
+    (
+        "a delay slot starts a pair",
+        "src/rsp_python/core.py",
+        "            self._no_pair = info.branch  # the delay slot never starts a pair",
+        "            self._no_pair = False",
+    ),
+    (
+        "a branch target with bit 2 set starts a pair",
+        "src/rsp_python/core.py",
+        "            self._no_pair = bool(target & 4)",
+        "            self._no_pair = bool(target & 8)",
     ),
 ]
 

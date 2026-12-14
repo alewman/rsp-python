@@ -7,10 +7,12 @@ hands the core the two 4 KiB banks), the SP and DPC registers (the core reaches 
 ``cop0_read``/``cop0_write``), the HALT/BROKE state and the SP interrupt (``on_break``),
 and time. The core owns the registers, the PC and the pending branch.
 
-Time: the core holds none. It executes one instruction per ``step``; the board calls
-``step`` once per RSP cycle while the RSP is not halted (one instruction a cycle until rung
-6's pipeline: HYPOTHESIS, the dual issue and the stalls make it more and less). The order
-of a step:
+Time (rung 6, first part, 2026-12-13): the core keeps the pipeline's cycles, not the
+board's time. ``next_issue()`` gives the cycle the instruction at ``pc`` will issue at
+(``cycle`` + 1, more after a stall or a branch's bubble, ``cycle`` itself as the second of a
+dual-issued pair: pipeline.py, DOC); ``step`` executes it and sets ``cycle`` to that. The
+board calls ``step`` when its time reaches that cycle while the RSP is not halted
+(n64-python's ``sp.py``: 3 half-PClocks an RCP cycle). The order of a step:
 
 1. fetch the word at ``pc`` from IMEM through ``_fetch`` (12-bit PC: DOC, CPU Core "Memory
    access");
@@ -32,6 +34,7 @@ registers). Every row has its handler since rung 5 (``_resolve`` would raise
 """
 
 from rsp_python.decode import decode
+from rsp_python.pipeline import VECTOR_LATENCY, OpInfo, op_info, pairs
 from rsp_python.scalar import M32, PC_MASK, Scalar
 from rsp_python.vector.arith import Arith
 from rsp_python.vector.loadstore import LoadStore
@@ -70,6 +73,20 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
         self.delay_target = -1  # the pending branch target, -1 for none
         self.instructions = 0
         self._handlers: dict[int, object] = {}  # instruction word -> bound handler
+        # the pipeline's time (rung 6, pipeline.py): the cycle the last instruction issued
+        # at, the cycle each register is ready at, the last load's cycle, the earliest
+        # cycle after a taken branch's bubble, whether the next instruction is the second
+        # of a pair (it issues at ``cycle``) or may not start one, and the plan
+        # ``next_issue`` made for the instruction at ``pc``
+        self.cycle = 0
+        self._gpr_ready = [0] * 32
+        self._vr_ready = [0] * 32
+        self._load_at = -8
+        self._bubble_at = 0
+        self._pair_next = False
+        self._no_pair = False
+        self._plan: tuple[int, int, bool] | None = None
+        self._infos: dict[int, OpInfo] = {}  # instruction word -> its OpInfo
 
     # -- the board's controls ---------------------------------------------------------------
 
@@ -79,10 +96,23 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
         CPU core pipeline, so any pending writeback or branch are discarded")."""
         self.pc = value & PC_MASK
         self.delay_target = -1
+        # ... and the pipeline's pending writebacks, bubble and pairing with it (DOC, as
+        # above; that the latencies go too is HYPOTHESIS: "pending writeback" discarded)
+        self._gpr_ready = [0] * 32
+        self._vr_ready = [0] * 32
+        self._load_at = -8
+        self._bubble_at = 0
+        self._pair_next = self._no_pair = False
+        self._plan = None
 
     def step(self) -> None:
-        """Execute one instruction (the module's order)."""
+        """Execute one instruction (the module's order), at the cycle ``next_issue`` gives
+        (rung 6: pipeline.py)."""
         pc = self.pc
+        plan = self._plan
+        if plan is None or plan[0] != pc:
+            self.next_issue()
+            plan = self._plan
         op = self._fetch(pc)
         handler = self._handlers.get(op)
         if handler is None:
@@ -95,6 +125,83 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
         if target >= 0:
             self.pc = target
         self.instructions += 1
+        # the pipeline: this instruction issued at plan[1]; its results' ready cycles
+        t = plan[1]
+        info = self._info(op)
+        self.cycle = t
+        self._plan = None
+        if info.gpr_def:
+            self._gpr_ready[info.gpr_def] = t + info.gpr_latency
+        bits = info.vr_def
+        if bits:
+            ready = self._vr_ready
+            done = t + VECTOR_LATENCY
+            while bits:
+                low = bits & -bits
+                ready[low.bit_length() - 1] = done
+                bits ^= low
+        if info.load:
+            self._load_at = t
+        self._pair_next = plan[2]
+        if target >= 0:  # a taken branch's delay slot: the bubble; a misaligned target
+            self._bubble_at = t + 2
+            self._no_pair = bool(target & 4)
+        else:
+            self._no_pair = info.branch  # the delay slot never starts a pair
+
+    def next_issue(self) -> int:
+        """The cycle the instruction at ``pc`` will issue at (``cycle`` + 1 without stalls,
+        ``cycle`` as the second of a pair): pipeline.py's rules, from the state the
+        instructions before it left. Changes nothing but the plan ``step`` then follows."""
+        pc = self.pc
+        plan = self._plan
+        if plan is not None and plan[0] == pc:
+            return plan[1]
+        pair = False
+        if self._pair_next:
+            t = self.cycle
+        else:
+            # the words as IMEM holds them (not through ``_fetch``: a board's override
+            # there is the instruction fetch itself, with its side effects)
+            info = self._info(self._peek(pc))
+            t = self._ready(info, max(self.cycle + 1, self._bubble_at))
+            if not info.branch and not self._no_pair:
+                second = self._info(self._peek((pc + 4) & PC_MASK))
+                if pairs(info, second):  # if either stalls, both wait (DOC)
+                    t = self._ready(second, t)
+                    pair = True
+        self._plan = (pc, t, pair)
+        return t
+
+    def _ready(self, info: OpInfo, t: int) -> int:
+        """The first cycle from ``t`` at which ``info``'s operands are ready, then the
+        store-after-load stall (pipeline.py)."""
+        ready = self._gpr_ready
+        for g in info.gpr_use:
+            if ready[g] > t:
+                t = ready[g]
+        bits = info.vr_use
+        if bits:
+            vready = self._vr_ready
+            while bits:
+                low = bits & -bits
+                at = vready[low.bit_length() - 1]
+                if at > t:
+                    t = at
+                bits ^= low
+        if info.store and t == self._load_at + 2:
+            t += 1  # one cycle: HYPOTHESIS (U3)
+        return t
+
+    def _peek(self, pc: int) -> int:
+        imem = self.imem
+        return (imem[pc] << 24) | (imem[pc + 1] << 16) | (imem[pc + 2] << 8) | imem[pc + 3]
+
+    def _info(self, word: int) -> OpInfo:
+        info = self._infos.get(word)
+        if info is None:
+            info = self._infos[word] = op_info(word)
+        return info
 
     def _fetch(self, pc: int) -> int:
         """The instruction word at ``pc`` in IMEM (big-endian). A board that models the

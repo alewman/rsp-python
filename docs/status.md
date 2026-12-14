@@ -13,7 +13,7 @@ Every rung, its command, its count, and the commit and date it was measured at.
 | 3 | multiplies, the 48-bit accumulator, clamping, VRNDP/VRNDN, VMACQ, VSAR, the element table | **passed** at `9759b15` (handlers, unit tests, seeded faults); board judges through n64-python M2c (below) |
 | 4 | adds and subtracts, compares, clips, merge, logic, VMOV, VNOP, the undocumented rows; the flags' update rules | **passed** at `8c574c0` (handlers, unit tests, seeded faults, the rsp-ruination detector); board judges through n64-python M2d |
 | 5 | VRCP, VRCPL, VRCPH, VRSQ, VRSQL, VRSQH; the tables | **passed** at `8c574c0` (handlers, generated tables, unit tests, seeded faults); board judges through n64-python M2d |
-| 6 | pipeline: dual issue, latencies, stalls, the pairing bug | not started |
+| 6 | pipeline: dual issue, latencies, stalls, the pairing bug | **first part 2026-12-13**: the cycle each instruction issues at (latencies, the branch bubble, the store-after-load stall, dual issue: pipeline.py, decisions P28-P33, tests/test_pipeline.py); the pairing bug and memory conflicts not yet |
 
 Decisions: the four Phase 0 decisions taken; chip-level choices provisional
 ([decisions.md](decisions.md): P1-P9 from rung 0, P4's LWU settled and P10-P12 added at
