@@ -17,7 +17,7 @@ which nobody here has seen happen: a detector (OBSERVED, tier 5), not a measurem
 it and nemu64-test (hardware-run, MIT) disagree, nemu64-test wins and the record is
 classified, not fixed to match (the brief's rule; decisions.md P21-P25).
 
-    export EMU_TOOLS_GPL=/data/emu/emu-tools-gpl            # (the path is the machine's)
+    export EMU_TOOLS_GPL=<your emu-tools-gpl checkout>
     python3 validation/run_rsp_ruination.py --python .venv-pypy/bin/python
     python3 validation/run_rsp_ruination.py --op vcl --tests 64 --show 5
 

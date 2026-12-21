@@ -19,7 +19,22 @@ Decisions: the four Phase 0 decisions taken; chip-level choices provisional
 ([decisions.md](decisions.md): P1-P9 from rung 0, P4's LWU settled and P10-P12 added at
 rung 1; P2, P3, P4's LWV and P8 settled and P13-P14 added at rung 2; P5 settled for
 VMULQ, VMACQ, VRNDP and VRNDN and P15-P20 added at rung 3; P5 settled for VSUB, VSUBC and
-the 19 undocumented rows and P21-P27 added at rungs 4-5). No remote.
+the 19 undocumented rows and P21-P27 added at rungs 4-5; P28-P33 at rung 6's first part).
+Remote: https://github.com/alewman/rsp-python (it had none through rung 5).
+
+## Rung 6, first part, measured at `3feb211` (2026-12-13)
+
+Recorded from the commit's gate (its message); the commands are those of rungs 4 and 5
+below.
+
+| Check | Result |
+| --- | --- |
+| pytest, CPython 3.14.4 and PyPy 7.3.23 | **673 passed** (646 of rungs 0-5, 9 for the handler subset's builtins on 2026-12-10, 18 in `tests/test_pipeline.py`); re-run 2026-12-21 on CPython without `reference/` fetched: 664 passed, 9 skipped (the tests that read the wiki pages and the detectors' sources) |
+| seeded faults | **51 / 51 caught** (PyPy): rungs 1-5's 43 and 8 for the pipeline |
+| rsp-ruination's model | **0 unexplained**, as at rung 5 |
+| the board (n64-python, its decisions.md "The 6105 boot check") | Ocarina of Time's 6105 boot check passes with this pipeline: 7 cycles a pass of the IPL3's RSP poll loop, as ares v148 gives (OBSERVED); one instruction a cycle (P11) failed it |
+
+Not yet: the pairing bug, DMEM/IMEM port conflicts, DMA's effect on the pipeline (P33).
 
 ## Rungs 4 and 5, measured at `8c574c0` (2026-12-07)
 
@@ -31,7 +46,7 @@ PYPY_GC_NURSERY=1M nice .venv-pypy/bin/python -m pytest -q          # PyPy 7.3.2
 .venv/bin/ruff check . && .venv/bin/ruff format --check .           # ruff 0.16.8
 python3 scripts/gen_reciprocal.py --check
 python3 scripts/seeded_faults.py --python .venv-pypy/bin/python     # about an hour on a loaded machine
-export EMU_TOOLS_GPL=/data/emu/emu-tools-gpl                        # the machine's checkout
+export EMU_TOOLS_GPL="<your emu-tools-gpl checkout>"
 python3 validation/run_rsp_ruination.py --python .venv-pypy/bin/python   # about 40 s
 # the board judges, from ../n64-python (its docs/status.md, M2d):
 python3 validation/run_krom_rsp.py --python .venv-pypy/bin/python

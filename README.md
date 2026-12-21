@@ -1,27 +1,44 @@
 <!-- SPDX-License-Identifier: MIT -->
 # rsp-python
 
-> **Lineage:** **rsp-python** → rsp-rust → rsp-rust-fast (none built yet) ·
+> **Lineage:** **rsp-python** → rsp-rust → rsp-rust-fast ·
 > fixes start in rsp-python and flow down by merges ·
 > [family charter](https://github.com/alewman/emulator-lineage/blob/main/docs/charter.md)
 
-A readable, pure-Python core for the Nintendo 64's **RSP** (Reality Signal Processor): a
-cut-down 32-bit MIPS scalar unit and an 8-lane 16-bit vector unit running microcode from
-4 KB of IMEM over 4 KB of DMEM. Its board is [n64-python](../n64-python), which owns the SP
-interface registers, IMEM/DMEM, the SP DMA engine and the XBUS.
+A readable, pure-Python core for the Nintendo 64's **RSP** (Reality Signal Processor), and
+the family's specification of it: a cut-down 32-bit MIPS scalar unit and an 8-lane 16-bit
+vector unit running microcode from 4 KB of IMEM over 4 KB of DMEM. Its board is
+[n64-python](https://github.com/alewman/n64-python), which pins it and owns the SP interface
+registers, IMEM/DMEM, the SP DMA engine and the XBUS. The Rust tiers are built:
+[rsp-rust](https://github.com/alewman/rsp-rust) transcribes this core line by line,
+identical at every instruction and the cycle it issues at, and
+[rsp-rust-fast](https://github.com/alewman/rsp-rust-fast) is its speed tier, every step and
+cycle unchanged; both carry `3feb211` (rung 6's first part, 2026-12-13).
 
-**Status (2026-12-07): rung 5 passes**: the whole vector unit (rungs 4-5: adds and
-subtracts, compares, clips, merge, logic, VMOV, VNOP and the undocumented rows, with the
-flags' update rules; the reciprocal unit and its generated tables), on rung 3's multiplies
-and accumulator, rung 2's COP2 moves and vector loads and stores, rung 1's scalar unit and
-rung 0's decode, disassembler and handler lint. The class `RSP` runs all 140 rows;
-nemu64-test's scalar, load/store/move, multiply, arithmetic and reciprocal expectations
-pass as unit tests on the core; rsp-ruination's vector model (a detector, through
-emu-tools-gpl) agrees on every stream record and on random states but for five classified
-corners where hardware-run tests or unobservability decide; krom's RSPTest/CPU, MEM/IMEM
-and all 38 CP2 programs run through n64-python's board (CP2: 31 PASS, 7 classified; its
-M2a-M2d). Counts and commits: [docs/status.md](docs/status.md). Rung 6, the pipeline, is
-next. Local git only, no remote.
+**Status (2026-12-13): rungs 0 to 5 pass, and rung 6's first part is built**
+([docs/status.md](docs/status.md)): rung 0's decode generated from the n64brew tables, a
+disassembler and assembler, and the handler lint; rung 1's scalar unit; rung 2's COP2 moves
+and every vector load and store; rung 3's multiplies and 48-bit accumulator; rungs 4-5's
+adds, compares, clips, merge, logic rows, VMOV, VNOP and the undocumented rows with the
+flags' update rules, and the reciprocal unit with its generated tables (the class `RSP` runs
+all 140 rows); rung 6's first part, the cycle each instruction issues at (latencies, the
+taken branch's bubble, the store-after-load stall, SU+VU dual issue: decisions P28-P33).
+Not yet: the pairing bug and memory conflicts (rung 6's rest).
+
+Its judges: nemu64-test's scalar, load/store/move, multiply, arithmetic and reciprocal
+expectations (from its author's consoles) pass as unit tests on the core; krom's RSPTest
+programs run through n64-python's board, **48 PASS and 7 classified** of 55 (CP2 31 / 38,
+the seven where nemu64-test's console-run expectations side with the core or krom's
+pictures are laid out apart); rsp-ruination's vector model (a detector, run as a program
+from emu-tools-gpl) agrees on every stream record (1,310,720) and on random states but for
+five classified corners, 0 unexplained; and on the board the 6105 IPL3's RSP poll loop
+takes 7 cycles a pass, as Ocarina of Time's boot check needs and as ares v148 gives
+(OBSERVED). Unit tests: **673** on CPython and PyPy; seeded faults **51 / 51** caught.
+
+**Evidence.** Each rule carries its evidence tag (TEST ROM, DOC, OBSERVED, HYPOTHESIS and
+the rest; [docs/decisions.md](docs/decisions.md)). The pipeline's rules are DOC (the n64brew
+CPU Pipeline page) where the page speaks, HYPOTHESIS where it does not; no console has been
+timed here.
 
 ## What this core is
 
@@ -47,8 +64,8 @@ program uploads.
 ```sh
 python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 python -I scripts/fetch_references.py      # wiki revisions, nemu64-test, krom, libdragon
-.venv/bin/python -m pytest                  # rungs 0-5; CPython and PyPy (PYPY_GC_NURSERY=1M)
-python3 scripts/seeded_faults.py            # rungs 1-5's seeded faults, each must be caught
+.venv/bin/python -m pytest                  # rungs 0-6; CPython and PyPy (PYPY_GC_NURSERY=1M)
+python3 scripts/seeded_faults.py            # rungs 1-6's seeded faults, each must be caught
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 python scripts/gen_decode.py --check        # the decode table matches the transcription
 python scripts/gen_reciprocal.py --check    # the VRCP/VRSQ tables match their definitions
@@ -73,4 +90,8 @@ been fetched.
 [docs/handler-subset.md](docs/handler-subset.md), [docs/provenance.md](docs/provenance.md),
 [docs/handoff-brief.md](docs/handoff-brief.md) (the Phase 0 handoff).
 
-Licence: MIT (LICENSE).
+Nothing fetched is committed (`reference/` is ignored). krom's RSPTest ROMs carry Nintendo's
+6102 IPL3 in their headers: run only, never committed, copied or read.
+
+Licence: MIT (LICENSE). Every source file carries an SPDX header. What was read and how:
+[docs/provenance.md](docs/provenance.md).
