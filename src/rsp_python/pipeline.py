@@ -18,11 +18,12 @@ facts only, tier 3), DOC below. The rules:
 - **Branches** take 3 cycles with their delay slot: the instruction after the delay slot
   issues at least two cycles after it (the "bubble"), and a stall in the branch or its slot
   delays the bubble rather than absorbing it (DOC). For a branch not taken: no bubble
-  (HYPOTHESIS: the DOC's examples are taken branches; OBSERVED: ares v148 adds the bubble
-  only for a taken branch).
+  (HYPOTHESIS: the DOC's examples are taken branches; ares v148's source, read for facts,
+  adds the bubble only for a taken branch: another emulator's model, not a measurement).
 - **A store exactly two cycles after a load** stalls; MFC0, MTC0, MFC2, MTC2, CFC2 and
   CTC2 count as both loads and stores (DOC). The stall's length is not given (rsp-python
-  U3): one cycle (HYPOTHESIS; OBSERVED: ares v148 stalls one).
+  U3): one cycle (HYPOTHESIS; ares v148's source, read for facts, stalls one: another
+  emulator's model, not a measurement).
 - **Dual issue**: a scalar-unit (SU) instruction and a vector-unit (VU) instruction next to
   each other issue in the same cycle, in either order, except: a branch never pairs with
   the instruction after it (its delay slot never dual-issues); a branch target at an
