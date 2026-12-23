@@ -1,9 +1,49 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Status
 
-Every rung, its command, its count, and the commit and date it was measured at.
+The first section is the current state, checked on 2026-12-22 at `3d726e5`. After it: the
+summary by rung, then every rung's command, count, commit and date as measured, newest
+first, kept as written.
 
-## Summary (2026-12-07, rung 5)
+## Current state (2026-12-22, `3d726e5`)
+
+The code is that of `3feb211` (2026-12-13): `git diff 3feb211 3d726e5 -- src tests validation`
+shows two comments in `src/rsp_python/pipeline.py` and one in
+`validation/run_rsp_ruination.py`, no behaviour.
+
+Words used below: a **rung** is one numbered stage of the work with its own checks; a
+**detector** is another program run as a closed box, whose agreement is OBSERVED and never
+hardware accuracy; **classified** means a difference whose cause is written down; **seeded
+faults** are one-line faults put into the code on purpose to show the checks can fail;
+"through the board" means run in n64-python, the whole console, with this core as its RSP.
+
+| Check | Command | Latest count | Recorded |
+| --- | --- | --- | --- |
+| Unit tests, CPython 3.14.4 | `.venv/bin/python -m pytest -q` | **673 passed** with `reference/` fetched; **664 passed, 9 skipped** without (the tests that read the wiki pages and the two assemblers' sources) | rerun 2026-12-22 at `3d726e5`, both ways |
+| Unit tests, PyPy 7.3.23 | `PYPY_GC_NURSERY=1M .venv-pypy/bin/python -m pytest -q` | **673 passed** | rerun 2026-12-22 against the package at `3feb211` (n64-python's pinned install) |
+| Decode table; reciprocal tables | `python3 scripts/gen_decode.py --check`; `python3 scripts/gen_reciprocal.py --check` | current (140 forms); current | rerun 2026-12-22 at `3d726e5` |
+| ruff | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | clean (42 files) | rerun 2026-12-22 at `3d726e5` |
+| Seeded faults | `python3 scripts/seeded_faults.py --python .venv-pypy/bin/python` | **51 / 51** caught (rungs 1-5's 43, the pipeline's 8) | `3feb211`, 2026-12-13 |
+| rsp-ruination's vector model (a detector) | `EMU_TOOLS_GPL=... python3 validation/run_rsp_ruination.py` | stream **1,310,720 / 1,310,720** records equal; random states 81,920 records, 6,143 classified, **0 unexplained** | `8c574c0`, 2026-12-07; "0 unexplained, as at rung 5" at `3feb211`, 2026-12-13 |
+| Through the board: krom's RSPTest | n64-python `validation/run_krom_rsp.py` | **48 / 55 PASS, 7 classified** (CP2 31 / 38) | n64-python `31fbffb` with this core at `3feb211`, 2026-12-13 |
+| Through the board: nemu64-test | n64-python `validation/run_nemu64.py`, `--build timing` | every RSP group passes in the base build (1032 / 1040; the 8 failures are the CPU's); `rsp_timing` **4 / 4** | n64-python's status.md, 2026-12-18 and 2026-12-13 |
+| Through the board: the 6105 IPL3's RSP poll loop | n64-python `validation/run_pif_boot.py` | 7 cycles a pass, which Ocarina of Time's boot check needs and ares v148 gives (OBSERVED) | n64-python `31fbffb`, 2026-12-13 |
+
+**Not rerun on 2026-12-22.** The seeded faults (about an hour) and the detector (it needs the
+separate GPL tools repository), on a shared machine; the board's rows are n64-python's.
+
+**Upstream and downstream.** This is the top of its line. n64-python pins `3feb211`
+(`pyproject.toml`); rsp-rust and rsp-rust-fast follow `3feb211`
+(`scripts/fetch_rsppython.sh` in each). Nothing is waiting to travel: the commits since are
+comments, documents and a fetched file's mode.
+
+**Branches.** `main` is the line; `public-2026-12-21` is merged into it.
+
+**Owed.** The rest of rung 6 (the pairing bug, memory-port conflicts, DMA's effect on the
+pipeline: P33) and the choices only a console run would settle ("Next", at the end); a
+continuous-integration workflow.
+
+## Summary by rung
 
 | Rung | Content | State |
 | --- | --- | --- |
@@ -208,9 +248,10 @@ choices in decisions.md P1-P9 are assumed.
 
 ## Next
 
-Rung 6 (the pipeline: dual issue, latencies, stalls, the pairing bug; nemu64-test
-`rsp_timing`, with n64-python M6), which also owns the undocumented rows' accumulator write
-timing that krom's RESERVED pictures suggest. When era3-28's nemu64-test runner lands, run
-the RSP scalar group and the rung-2 to rung-5 groups through the board. Open choices to
+The rest of rung 6: the pairing bug, memory-port conflicts and DMA's effect on the pipeline
+(P33), and the undocumented rows' accumulator write timing that krom's RESERVED pictures
+suggest. (Done since this section was first written: rung 6's first part, `3feb211`,
+2026-12-13; nemu64-test's runner landed in n64-python on 2026-12-07 and its RSP groups and
+`rsp_timing` pass through the board, as "Current state" records.) Open choices to
 settle by a console run: P23 (the single-lane rows and the flags), P17 (VSAR e = 15), P20
 (the multiplies and the flags).
