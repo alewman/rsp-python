@@ -1,16 +1,19 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Validation: the RSP's oracles and rungs (proposed)
+# Validation: the RSP's oracles and rungs
+
+Written as a proposal in Phase 0 (2026-11-25) and kept up as each rung was built; the latest
+count of every check is the first table of [status.md](status.md).
 
 No tier-1 or tier-2 source exists that we hold: no die model, and Nintendo's "RSP
 Programmer's Guide" (leaked; ultra64.ca; facts only) was not fetched. The judges are tier-3
-hardware-run test ROMs. Pins are in `../n64-python/scripts/pinned_repos.json`; when
-this repository is built, it pins its own copies the same way.
+hardware-run test ROMs. Pins are in this repository's `scripts/pinned_repos.json` and
+`scripts/pinned_wiki.json` (since 2026-12-04; the same revisions as n64-python's).
 
 | Oracle | Tier | Licence | Pin | Decides |
 | --- | --- | --- | --- | --- |
 | nemu64-test `tests/rsp` (thelemmy) | 3 | MIT | `9a8b9f7` | 243 tests in 57 modules: every scalar op (incl. `op_lwu`, `op_break`, `wrap_around`), every multiply and MAC (incl. VMULQ, VMACQ), VRNDN/VRNDP, VSAR, VMOV/VRCP, vector loads and stores, CFC2/CTC2, MFC2/MTC2, stress tests (VMULF/VMULU, division); plus `rsp_timing` (4) |
 | n64-systemtest (lemmy-64) | 3 | MIT | `196f542` | the predecessor; RSP section |
-| krom RSPTest (CPU, CP2, DMAAlignment-SP, MEM, XBUS) | 3 | Unlicense | `7085543` | results on screen; hardware photos beside many |
+| krom RSPTest (CPU, CP2, DMAAlignment-SP, MEM, XBUS) | 3 | Unlicense | `7085543` | results on screen; pictures beside many (the author's expected screens; that they are console captures is not shown by the files: n64-python docs/validation.md) |
 | rsp-ruination (Dillonb) | 3 (its ROM); its C model as run here is tier 5, OBSERVED | none stated: a closed box, run from `$EMU_TOOLS_GPL` only (emu-tools-gpl `tools/rsp-ruination`, era3-44; this side reads only its documented outputs) | `511b838` | a vector "torture test" |
 | libdragon `tests/` (rsp, rspq) | 3 | Unlicense | `e356bf3` | RSP queue and DMA behaviour as libdragon relies on it |
 | ares `ares/n64/rsp`, cen64 `rsp/` | 5 | ISC, BSD-3-Clause | as pinned | readable comparators (detectors) |

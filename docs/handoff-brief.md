@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Handoff: build `rsp-python`, the N64's Reality Signal Processor core (proposed)
 
+> **History.** This is the Phase 0 brief of 2026-11-25, written before any code, kept as it
+> was written. The current state is in [status.md](status.md), [decisions.md](decisions.md)
+> and the [README](../README.md); where they differ, they are right.
+
 ## Context
 
 Proposed by the N64 Phase 0 (2026-11-25) under the CPU rule. Its board is n64-python
