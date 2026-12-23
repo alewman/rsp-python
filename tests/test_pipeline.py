@@ -149,6 +149,43 @@ def test_set_pc_discards_the_pipeline():
     assert rsp.next_issue() == rsp.cycle + 1
 
 
+@pytest.mark.parametrize(
+    "first, planned, at, new, issued",
+    [
+        # the word at the PC: a NOP planned at 1 becomes a reader of the load's register
+        ("lw $t0, 0($s0)", ["nop", "nop"], 4, "addu $t1, $t0, $t0", [3, 4]),
+        # ... and the reader, planned at 3, a NOP
+        ("lw $t0, 0($s0)", ["addu $t1, $t0, $t0", "nop"], 4, "nop", [1, 2]),
+        # the word after it: a pair planned with a VU row that then waits for nothing
+        ("nop", ["addiu $t1, $zero, 1", "vand $v02, $v04, $v06"], 8, "nop", [1, 2]),
+        # ... and a pair that only the new word makes
+        ("nop", ["addiu $t1, $zero, 1", "nop"], 8, "vand $v02, $v04, $v06", [1, 1]),
+    ],
+)
+def test_the_plan_follows_the_words(first, planned, at, new, issued):
+    """P34: the host asks next_issue, IMEM changes, and the core goes on as one that never
+    asked (what a save and a load leave: the plan is not state)."""
+
+    def word(line):
+        return assemble("sll $zero, $zero, 0" if line == "nop" else line).to_bytes(4, "big")
+
+    for asked in (True, False):
+        dmem, imem = bytearray(0x1000), bytearray(0x1000)
+        for i, line in enumerate([first, *planned]):
+            imem[4 * i : 4 * i + 4] = word(line)
+        rsp = RSP(dmem, imem, lambda n: 0, lambda n, v: None, lambda: None)
+        rsp.step()
+        start = rsp.cycle
+        if asked:
+            rsp.next_issue()
+        imem[at : at + 4] = word(new)
+        out = []
+        for _ in range(2):
+            rsp.step()
+            out.append(rsp.cycle - start)
+        assert out == issued, asked
+
+
 @pytest.mark.parametrize("word", [0x0000000C, 0x00000000, 0xFC000000])
 def test_every_word_has_a_timing(word):
     """BREAK, NOP and an undefined word: one cycle, no operands."""

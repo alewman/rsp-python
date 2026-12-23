@@ -373,6 +373,19 @@ FAULTS = [
         "            self._no_pair = bool(target & 4)",
         "            self._no_pair = bool(target & 8)",
     ),
+    # 2026-12-23: the plan follows the words (P34)
+    (
+        "the issue plan kept when the word at the PC changed",
+        "src/rsp_python/core.py",
+        " and plan[1] == word and plan[2] == after:",
+        " and plan[2] == after:",
+    ),
+    (
+        "the issue plan kept when the word after it changed",
+        "src/rsp_python/core.py",
+        " and plan[1] == word and plan[2] == after:",
+        " and plan[1] == word:",
+    ),
 ]
 
 

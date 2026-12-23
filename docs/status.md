@@ -5,6 +5,25 @@ The first section is the current state, checked on 2026-12-22 at `3d726e5`. Afte
 summary by rung, then every rung's command, count, commit and date as measured, newest
 first, kept as written.
 
+## The sitting of 2026-12-23: the issue plan follows the words
+
+An independent review found that `next_issue()`'s answer was kept by the PC alone: when the
+host rewrote IMEM between the question and the step (a CPU store or a DMA while the RSP is
+halted, or running), the new instruction was timed as the old one, while a core restored
+from a snapshot, which does not hold the plan, timed it as itself. The plan now holds the
+words at `pc` and `pc + 4` too and is made again when either changed (decision P34:
+HYPOTHESIS for the console, whose fetch may already be latched). Results and snapshot fields
+are otherwise unchanged. Counts of the day; the table below is older:
+
+| Check | Command | Count, 2026-12-23 |
+| --- | --- | --- |
+| Unit tests | `.venv/bin/python -m pytest -q`, the same on PyPy | **677 passed** on each (4 new, each failing on the code before) |
+| Seeded faults | `python3 scripts/seeded_faults.py --python .venv-pypy/bin/python` | **53 / 53** caught (2 new) |
+| ruff; the generated tables | `ruff check .`, `ruff format --check .`; `gen_decode.py --check`, `gen_reciprocal.py --check` | clean; current |
+
+Through the board: n64-python's status.md, the same date. **This is behaviour** (timing):
+rsp-rust and rsp-rust-fast have it to carry, and n64-python to pin.
+
 ## Current state (2026-12-22, `3d726e5`)
 
 The code is that of `3feb211` (2026-12-13): `git diff 3feb211 3d726e5 -- src tests validation`

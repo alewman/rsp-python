@@ -77,7 +77,11 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
         # at, the cycle each register is ready at, the last load's cycle, the earliest
         # cycle after a taken branch's bubble, whether the next instruction is the second
         # of a pair (it issues at ``cycle``) or may not start one, and the plan
-        # ``next_issue`` made for the instruction at ``pc``
+        # ``next_issue`` made: (pc, the words at pc and pc + 4 it was made from, the issue
+        # cycle, whether the two pair). The plan is a cache, never state: next_issue makes
+        # it again when the PC or either word is no longer the one it was made from
+        # (decisions.md P34), so a restored core, whose plan is None, goes on as the core
+        # it was taken from.
         self.cycle = 0
         self._gpr_ready = [0] * 32
         self._vr_ready = [0] * 32
@@ -85,7 +89,7 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
         self._bubble_at = 0
         self._pair_next = False
         self._no_pair = False
-        self._plan: tuple[int, int, bool] | None = None
+        self._plan: tuple[int, int, int, int, bool] | None = None
         self._infos: dict[int, OpInfo] = {}  # instruction word -> its OpInfo
 
     # -- the board's controls ---------------------------------------------------------------
@@ -109,10 +113,8 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
         """Execute one instruction (the module's order), at the cycle ``next_issue`` gives
         (rung 6: pipeline.py)."""
         pc = self.pc
-        plan = self._plan
-        if plan is None or plan[0] != pc:
-            self.next_issue()
-            plan = self._plan
+        t = self.next_issue()  # the plan, as made for the words IMEM holds now
+        pair = self._plan[4]
         op = self._fetch(pc)
         handler = self._handlers.get(op)
         if handler is None:
@@ -125,8 +127,7 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
         if target >= 0:
             self.pc = target
         self.instructions += 1
-        # the pipeline: this instruction issued at plan[1]; its results' ready cycles
-        t = plan[1]
+        # the pipeline: this instruction issued at ``t``; its results' ready cycles
         info = self._info(op)
         self.cycle = t
         self._plan = None
@@ -142,7 +143,7 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
                 bits ^= low
         if info.load:
             self._load_at = t
-        self._pair_next = plan[2]
+        self._pair_next = pair
         if target >= 0:  # a taken branch's delay slot: the bubble; a misaligned target
             self._bubble_at = t + 2
             self._no_pair = bool(target & 4)
@@ -152,25 +153,31 @@ class RSP(Scalar, LoadStore, Multiply, Arith, Select, Logic, Reciprocal):
     def next_issue(self) -> int:
         """The cycle the instruction at ``pc`` will issue at (``cycle`` + 1 without stalls,
         ``cycle`` as the second of a pair): pipeline.py's rules, from the state the
-        instructions before it left. Changes nothing but the plan ``step`` then follows."""
+        instructions before it left and the words IMEM holds at the call. Changes nothing but
+        the plan ``step`` then follows. When the host rewrites IMEM between two calls (a CPU
+        store or a DMA, the RSP halted or running) the answer is the new words': the
+        instruction that will execute decides its own operands and pairing (decisions.md
+        P34)."""
         pc = self.pc
+        # the words as IMEM holds them (not through ``_fetch``: a board's override
+        # there is the instruction fetch itself, with its side effects)
+        word = self._peek(pc)
+        after = self._peek((pc + 4) & PC_MASK)
         plan = self._plan
-        if plan is not None and plan[0] == pc:
-            return plan[1]
+        if plan is not None and plan[0] == pc and plan[1] == word and plan[2] == after:
+            return plan[3]
         pair = False
         if self._pair_next:
             t = self.cycle
         else:
-            # the words as IMEM holds them (not through ``_fetch``: a board's override
-            # there is the instruction fetch itself, with its side effects)
-            info = self._info(self._peek(pc))
+            info = self._info(word)
             t = self._ready(info, max(self.cycle + 1, self._bubble_at))
             if not info.branch and not self._no_pair:
-                second = self._info(self._peek((pc + 4) & PC_MASK))
+                second = self._info(after)
                 if pairs(info, second):  # if either stalls, both wait (DOC)
                     t = self._ready(second, t)
                     pair = True
-        self._plan = (pc, t, pair)
+        self._plan = (pc, word, after, t, pair)
         return t
 
     def _ready(self, info: OpInfo, t: int) -> int:
