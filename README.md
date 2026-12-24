@@ -90,24 +90,25 @@ answers came from; a row "through the board" ran in n64-python, the whole consol
 
 | Test | Its answers came from | Passing shows | It cannot show |
 | --- | --- | --- | --- |
-| 673 unit tests, most of them nemu64-test's RSP programs and expected values restated | a test program its author runs on consoles; the n64brew wiki for encodings and timing examples | every instruction form gives the expected registers, flags and accumulator at the test's data; the decode table matches the wiki and two assemblers | behaviour at other data; timing beyond the wiki's examples |
+| 677 unit tests, most of them nemu64-test's RSP programs and expected values restated | a test program its author runs on consoles; the n64brew wiki for encodings and timing examples | every instruction form gives the expected registers, flags and accumulator at the test's data; the decode table matches the wiki and two assemblers | behaviour at other data; timing beyond the wiki's examples |
 | krom's 55 RSP test programs through the board | the author's expected screens | 48 show the expected verdicts; 7 are classified | whether the screens are console captures |
 | rsp-ruination's vector model, run as a closed program | another model (its own author's; no licence, so never read) | 1,310,720 of 1,310,720 stream records equal; of 81,920 random-state records 6,143 differ, all in classes with a written cause | that either matches the chip |
 | nemu64-test through the board | its author's console runs | the RSP groups pass in a real boot, with its 4 RSP timing tests | cycle counts of microcode |
 | One game's boot check through the board | the game itself; ares for comparison | the boot code's RSP loop takes 7 cycles a pass, which Ocarina of Time's check needs; one instruction a cycle failed it | that 7 is right for the reason modelled |
-| 51 faults put in on purpose | - | all 51 are caught, so the checks can fail | - |
+| 53 faults put in on purpose | - | all 53 are caught, so the checks can fail | - |
 
-The unit tests were rerun for this page (2026-12-22): 673 passed on CPython 3.14 at
-`3d726e5` with the references fetched (664 passed and 9 skipped without them), and 673 on
-PyPy 7.3.23 at `3feb211`, which differs from it only in comments. The other counts were
-recorded on 2026-12-07 and 2026-12-13. [docs/status.md](docs/status.md) has every row.
+The unit tests were rerun for this page (2026-12-23, `b169d2c`): 677 passed on CPython 3.14
+with the references fetched (668 passed and 9 skipped without them). On PyPy 7.3.23, 677
+passed the same day at `f157d60`, after which only documents changed. The faults were run
+that day too; the other counts were recorded between 2026-12-07 and 2026-12-23.
+[docs/status.md](docs/status.md) has every row.
 
 ```console
 python3 -I scripts/fetch_references.py     # wiki pages, nemu64-test, krom, libdragon: reference/
 .venv/bin/python -m pytest                 # about a minute
 python3 scripts/gen_decode.py --check      # the decode table matches its transcription
 python3 scripts/gen_reciprocal.py --check  # the reciprocal tables match their definitions
-python3 scripts/seeded_faults.py           # the 51 faults: about an hour
+python3 scripts/seeded_faults.py           # the 53 faults: about an hour
 ```
 
 ## Where it sits in the family
@@ -117,8 +118,9 @@ This is one of a family of emulators that keeps three versions of each part. The
 (rsp-rust) transcribes it line by line and must match it at every instruction and the cycle
 it issues at; the fast one (rsp-rust-fast) makes that faster without changing a cycle. A bug
 found in a Rust version, or in the console built on this core, is reported here, fixed here,
-and carried down by merges. n64-python depends on this core at commit `3feb211`, and both
-Rust versions follow the same commit; `main` has changed only comments and documents since.
+and carried down by merges. On 2026-12-23 n64-python depends on this core at commit
+`f157d60`; both Rust versions follow `3feb211` and have the change of `f157d60` (when an
+instruction rewritten in memory is timed as itself) still to take.
 
 ## More to read
 

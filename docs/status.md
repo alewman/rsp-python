@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Status
 
-The first section is the current state, checked on 2026-12-22 at `3d726e5`. After it: the
+The first section is the latest change, of 2026-12-23, with the counts it renewed. The second
+is the whole state as checked on 2026-12-22 at `3d726e5`, before that change. After them: the
 summary by rung, then every rung's command, count, commit and date as measured, newest
 first, kept as written.
 
@@ -22,9 +23,11 @@ are otherwise unchanged. Counts of the day; the table below is older:
 | ruff; the generated tables | `ruff check .`, `ruff format --check .`; `gen_decode.py --check`, `gen_reciprocal.py --check` | clean; current |
 
 Through the board: n64-python's status.md, the same date. **This is behaviour** (timing):
-rsp-rust and rsp-rust-fast have it to carry, and n64-python to pin.
+rsp-rust and rsp-rust-fast, at `3feb211`, have it to carry; n64-python pins it (`f157d60`)
+since the same day. On CPython the unit tests were run once more at `b169d2c`: 677 passed with
+`reference/` fetched, 668 passed and 9 skipped without; the generated tables are current there.
 
-## Current state (2026-12-22, `3d726e5`)
+## The state on 2026-12-22 (`3d726e5`), before that change
 
 The code is that of `3feb211` (2026-12-13): `git diff 3feb211 3d726e5 -- src tests validation`
 shows two comments in `src/rsp_python/pipeline.py` and one in
@@ -51,10 +54,10 @@ faults** are one-line faults put into the code on purpose to show the checks can
 **Not rerun on 2026-12-22.** The seeded faults (about an hour) and the detector (it needs the
 separate GPL tools repository), on a shared machine; the board's rows are n64-python's.
 
-**Upstream and downstream.** This is the top of its line. n64-python pins `3feb211`
-(`pyproject.toml`); rsp-rust and rsp-rust-fast follow `3feb211`
-(`scripts/fetch_rsppython.sh` in each). Nothing is waiting to travel: the commits since are
-comments, documents and a fetched file's mode.
+**Upstream and downstream.** This is the top of its line. On 2026-12-22 n64-python
+(`pyproject.toml`), rsp-rust and rsp-rust-fast (`scripts/fetch_rsppython.sh` in each) all
+followed `3feb211`, and nothing was waiting to travel; the section above has what changed on
+2026-12-23.
 
 **Branches.** `main` is the line; `public-2026-12-21` is merged into it.
 
